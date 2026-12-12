@@ -109,6 +109,15 @@ abstract class Reader
 	}
 
 	/**
+	 * The brightest light in cd/m²: the content's most,
+	 * else the mastering display's; `null` without either
+	 */
+	public function peak(): float|null
+	{
+		return null;
+	}
+
+	/**
 	 * The ICC profile at the start of the data, cut to its length
 	 */
 	public static function profile(string $data): string

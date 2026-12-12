@@ -24,6 +24,7 @@ final class Source
 	protected Header|null $header = null;
 	protected string|null $icc = null;
 	protected bool|null $isAnimated = null;
+	protected float|false|null $peak = null;
 	protected Size|null $size = null;
 	protected string|null $tiff = null;
 
@@ -152,6 +153,19 @@ final class Source
 	public function orientation(): Orientation
 	{
 		return $this->header()->orientation;
+	}
+
+	/**
+	 * The brightest light in cd/m²: the content's most,
+	 * else the mastering display's; `null` without either
+	 *
+	 * @internal
+	 */
+	public function peak(): float|null
+	{
+		$this->peak ??= Reader::open($this->file)?->peak() ?? false;
+
+		return $this->peak === false ? null : $this->peak;
 	}
 
 	public function size(): Size

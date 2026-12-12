@@ -50,6 +50,7 @@ abstract class FormatTestCase extends TestCase
 		$exif     = self::exif($data);
 		$profile  = self::profile($data);
 		$animated = self::isAnimated($data);
+		$light    = self::peak($data);
 		$peak     = memory_get_peak_usage();
 
 		// a copy of the data, and at most 1 MB read at once
@@ -60,6 +61,7 @@ abstract class FormatTestCase extends TestCase
 		$this->assertLessThanOrEqual(1_048_576, strlen($exif));
 		$this->assertLessThanOrEqual(1_048_576, strlen($profile));
 		$this->assertIsBool($animated);
+		$this->assertGreaterThan(0, $light ?? 1);
 
 		$this->assertSame($profile, Reader::profile($profile));
 	}
@@ -166,6 +168,15 @@ abstract class FormatTestCase extends TestCase
 		$reader = new (static::READER)($handle);
 
 		return $reader->isAnimated();
+	}
+
+	protected static function peak(string $data): float|null
+	{
+		$handle = static::handle($data);
+
+		$reader = new (static::READER)($handle);
+
+		return $reader->peak();
 	}
 
 	protected static function profile(string $data): string

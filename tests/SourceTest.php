@@ -349,6 +349,8 @@ class SourceTest extends TestCase
 	{
 		$files = [
 			'heif/hdr.avif'   => true,
+			'png/pq.png'      => true,
+			'png/hlg.png'     => true,
 			'heif/plain.avif' => false,
 			'heif/plain.heic' => false,
 			'png/16-bit.png'  => false,
@@ -433,6 +435,44 @@ class SourceTest extends TestCase
 		foreach ($this->invalid() as $source) {
 			$this->assertSame(Orientation::None, $source->orientation());
 		}
+	}
+
+	public function testPeak(): void
+	{
+		$files = [
+			'png/pq.png'    => 1000.0,
+			'heif/hdr.avif' => null,
+			'exif.jpg'      => null,
+		];
+
+		foreach ($files as $file => $peak) {
+			$source = self::fixture($file);
+
+			$this->assertSame($peak, $source->peak());
+		}
+
+		foreach ($this->invalid() as $source) {
+			$this->assertNull($source->peak());
+		}
+	}
+
+	public function testPeakReadsOnce(): void
+	{
+		$data   = file_get_contents(self::FIXTURES . '/png/pq.png');
+		$file   = $this->file('image.png', $data);
+		$plain  = $this->file('plain.jpg', 'replaced');
+		$source = new Source($file);
+		$none   = new Source($plain);
+		$peak   = $source->peak();
+		$empty  = $none->peak();
+
+		file_put_contents($file, 'replaced');
+		file_put_contents($plain, $data);
+
+		$this->assertSame(1000.0, $peak);
+		$this->assertSame(1000.0, $source->peak());
+		$this->assertNull($empty);
+		$this->assertNull($none->peak());
 	}
 
 	#[DataProvider('fixtureProvider')]
