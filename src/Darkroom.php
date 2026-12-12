@@ -335,7 +335,7 @@ final class Darkroom
 	/**
 	 * Copies the image atomically without decoding it and removes its
 	 * EXIF tags based on `$strip`, else the defaults; it always keeps
-	 * the color profile and orientation
+	 * the color profile, orientation and a JPEG or HEIF gain map
 	 *
 	 * @param bool|list<Meta|string>|null $strip
 	 *
