@@ -222,8 +222,7 @@ final class Darkroom
 
 	/**
 	 * In the format of the options or defaults if a
-	 * driver writes it, else as `::format()` falls back;
-	 * frames and orientation are left to `::process()`
+	 * driver writes it, else as `::format()` falls back
 	 *
 	 * @throws UnsupportedException For an unreadable source or without a driver
 	 * @throws LimitException Above the pixel limit
@@ -258,31 +257,27 @@ final class Darkroom
 		string $dst,
 		Options|array $options = []
 	): Plan {
-		if ($src instanceof Plan) {
-			if ($options !== []) {
-				throw new InvalidArgumentException(
-					message: 'Either a plan or options, not both'
-				);
-			}
-
-			$options = $src->options;
-			$src     = $src->source;
+		if ($src instanceof Plan && $options !== []) {
+			throw new InvalidArgumentException(
+				message: 'Either a plan or options, not both'
+			);
 		}
 
-		$source = $src instanceof Source ? $src : $this->open($src);
-		$input  = $source->format();
+		$source = match (true) {
+			$src instanceof Plan   => $src->source,
+			$src instanceof Source => $src,
+			default                => $this->open($src)
+		};
 
 		$this->check($source);
 
 		$options = Options::from($options);
 		$output  = Format::from(pathinfo($dst, PATHINFO_EXTENSION));
+		$format  = $src instanceof Plan ? $src->format : $options->format ?? $output;
 
-		if (
-			$options->format !== null &&
-			$options->format !== $output
-		) {
+		if ($format !== $output) {
 			throw new InvalidArgumentException(
-				message: 'Format ' . $options->format->extension() . ' doesn\'t match: ' . $dst
+				message: 'Format ' . $format->extension() . ' doesn\'t match: ' . $dst
 			);
 		}
 
@@ -290,12 +285,17 @@ final class Darkroom
 
 		if ($driver === null) {
 			throw new UnsupportedException(
-				message: 'No driver converts ' . $input->extension() . ' to ' . $output->extension()
+				message: 'No driver converts ' . $source->format()->extension() . ' to ' . $output->extension()
 			);
 		}
 
-		$options = Options::from([...$options->toArray(), 'format' => $output]);
-		$plan    = Plan::for($source, $options, $this->defaults, $driver);
+		// a plan as it is
+		if ($src instanceof Plan) {
+			$plan = $src;
+		} else {
+			$options = Options::from([...$options->toArray(), 'format' => $output]);
+			$plan    = Plan::for($source, $options, $this->defaults);
+		}
 
 		$this->write($dst, function (string $temp) use ($driver, $plan): void {
 			$driver->process($plan, $temp);

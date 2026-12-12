@@ -282,7 +282,7 @@ class ImagickTest extends DriverTestCase
 
 		foreach ($thumbs as $values) {
 			$options = Options::from($values);
-			$plan  = Plan::for($source, $options, driver: $this->driver);
+			$plan  = Plan::for($source, $options);
 			$hint  = $plan->jpegSize();
 			$scale = $plan->scale();
 			$image = new Image();

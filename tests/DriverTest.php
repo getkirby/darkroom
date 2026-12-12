@@ -4,12 +4,33 @@ namespace Darkroom\Tests;
 
 use Darkroom\Driver;
 use Darkroom\Format;
+use Darkroom\Options;
+use Darkroom\Orientation;
+use Darkroom\Plan;
 use Darkroom\Source;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 #[CoversClass(Driver::class)]
 class DriverTest extends TestCase
 {
+	public function testAnimated(): void
+	{
+		$still     = new Source(__DIR__ . '/fixtures/exif.jpg');
+		$animated  = new Source(__DIR__ . '/fixtures/gif/animated.gif');
+		$options   = new Options(format: Format::Webp);
+		$driver    = new FakeDriver();
+		$animating = new FakeDriver(['animate' => Format::cases()]);
+
+		$this->assertFalse($driver->animated(Plan::for($still, $options)));
+		$this->assertFalse($animating->animated(Plan::for($still, $options)));
+		$this->assertFalse($driver->animated(Plan::for($animated, $options)));
+		$this->assertTrue($animating->animated(Plan::for($animated, $options)));
+
+		// probed only for an animated source
+		$this->assertSame(['animate:Webp'], $driver->runs);
+		$this->assertSame(['animate:Webp'], $animating->runs);
+	}
+
 	public function testCache(): void
 	{
 		$driver = new FakeDriver();
@@ -126,6 +147,17 @@ class DriverTest extends TestCase
 		$driver = new FakeDriver();
 
 		$this->assertSame(['library' => null, 'version' => null], $driver->info());
+	}
+
+	public function testOrientation(): void
+	{
+		$source    = new Source(__DIR__ . '/fixtures/orientation/Landscape_6.jpg');
+		$plan      = Plan::for($source, new Options());
+		$driver    = new FakeDriver();
+		$orienting = new FakeDriver(['orients' => true]);
+
+		$this->assertSame(Orientation::Rotate90, $driver->orientation($plan));
+		$this->assertSame(Orientation::None, $orienting->orientation($plan));
 	}
 
 	public function testOrients(): void

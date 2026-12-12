@@ -243,7 +243,7 @@ class VipsTest extends DriverTestCase
 
 		$plan = $darkroom->process($source, $file, ['width' => 15]);
 
-		$this->assertTrue($plan->frames);
+		$this->assertTrue($this->animated($plan));
 	}
 
 	public function testProcessReplaced(): void

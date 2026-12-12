@@ -20,8 +20,6 @@ final readonly class Plan
 		public Options $options,
 		public Rect $crop,
 		protected Size $size,
-		public Orientation $orientation,
-		public bool $frames,
 		public Format $format,
 		public int $quality,
 		public bool $interlace,
@@ -88,8 +86,7 @@ final readonly class Plan
 	public static function for(
 		Source $source,
 		Options $options,
-		Defaults $defaults = new Defaults(),
-		Driver|null $driver = null
+		Defaults $defaults = new Defaults()
 	): static {
 		$input    = $source->format();
 		$original = $source->size();
@@ -97,23 +94,15 @@ final readonly class Plan
 
 		[$crop, $size] = static::cut($options, $original);
 
-		// the source first, as probing the driver costs more
-		$frames =
-			$driver !== null &&
-			$source->isAnimated() === true &&
-			$driver->canAnimate($output) === true;
-
 		return new static(
-			source:      $source,
-			options:     $options,
-			crop:        $crop,
-			size:        $size,
-			orientation: $driver?->orients($source) === true ? Orientation::None : $source->orientation(),
-			frames:      $frames,
-			format:      $output,
-			quality:     $options->quality ?? $defaults->quality ?? Defaults::QUALITY,
-			interlace:   $options->interlace ?? $defaults->interlace ?? Defaults::INTERLACE,
-			strip:       $options->strip ?? $defaults->strip ?? Defaults::STRIP
+			source:    $source,
+			options:   $options,
+			crop:      $crop,
+			size:      $size,
+			format:    $output,
+			quality:   $options->quality ?? $defaults->quality ?? Defaults::QUALITY,
+			interlace: $options->interlace ?? $defaults->interlace ?? Defaults::INTERLACE,
+			strip:     $options->strip ?? $defaults->strip ?? Defaults::STRIP
 		);
 	}
 
@@ -147,7 +136,7 @@ final readonly class Plan
 	public function jpegSize(): Size
 	{
 		$size = $this->source->size();
-		$size = $this->orientation->apply($size);
+		$size = $this->source->orientation()->apply($size);
 
 		if ($size->pixels() === 0) {
 			return $size;
@@ -201,14 +190,19 @@ final readonly class Plan
 	/**
 	 * The rectangle to cut, as decoded, from the source at full
 	 * size or shrunk to `$decoded`, which must cover `::scale()`
+	 *
+	 * @param $orientation What the decoded pixels still need, the source's unless given
 	 */
-	public function region(Size|null $decoded = null): Rect
-	{
-		$original = $this->source->size();
-		$target   = $original;
+	public function region(
+		Size|null $decoded = null,
+		Orientation|null $orientation = null
+	): Rect {
+		$orientation ??= $this->source->orientation();
+		$original      = $this->source->size();
+		$target        = $original;
 
 		if ($decoded !== null) {
-			$target = $this->orientation->apply($decoded);
+			$target = $orientation->apply($decoded);
 		}
 
 		$x = static::rescale($this->crop->x, $original->width, $target->width);
@@ -224,12 +218,19 @@ final readonly class Plan
 			height: $height
 		);
 
-		return $this->orientation->map($rect, $target);
+		return $orientation->map($rect, $target);
 	}
 
-	public function resample(): Size
+	/**
+	 * The size to scale the region to, as decoded
+	 *
+	 * @param $orientation What the decoded pixels still need, the source's unless given
+	 */
+	public function resample(Orientation|null $orientation = null): Size
 	{
-		return $this->orientation->apply($this->size);
+		$orientation ??= $this->source->orientation();
+
+		return $orientation->apply($this->size);
 	}
 
 	protected static function rescale(
@@ -244,15 +245,21 @@ final readonly class Plan
 		return (int)round($value * $to / $from);
 	}
 
-	public function scale(): Size
+	/**
+	 * The size to load the whole source at, as decoded
+	 *
+	 * @param $orientation What the decoded pixels still need, the source's unless given
+	 */
+	public function scale(Orientation|null $orientation = null): Size
 	{
-		$original = $this->source->size();
+		$orientation ??= $this->source->orientation();
+		$original      = $this->source->size();
 		$scale    = new Size(
 			static::rescale($original->width, $this->crop->width, $this->size->width),
 			static::rescale($original->height, $this->crop->height, $this->size->height)
 		);
 
-		return $this->orientation->apply($scale);
+		return $orientation->apply($scale);
 	}
 
 	public function size(): Size

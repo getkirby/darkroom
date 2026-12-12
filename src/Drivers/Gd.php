@@ -323,7 +323,7 @@ final class Gd extends Driver
 		try {
 			$image = static::decode($plan);
 			$image = static::resample($image, $plan);
-			$image = static::orient($image, $plan->orientation);
+			$image = static::orient($image, $this->orientation($plan));
 			$image = static::filter($image, $plan);
 
 			$this->encode($image, $plan, $file);

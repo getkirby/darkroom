@@ -303,29 +303,6 @@ class PlanTest extends TestCase
 		$this->assertSame(Format::Webp, $other->format);
 	}
 
-	public function testForFrames(): void
-	{
-		$still     = $this->source(1200, 768);
-		$animated  = new Source(self::FIXTURES . '/gif/animated.gif');
-		$options   = new Options(format: Format::Webp);
-		$driver    = new FakeDriver();
-		$animating = new FakeDriver(['animate' => Format::cases()]);
-
-		$plain  = Plan::for($still, $options);
-		$asked  = Plan::for($still, $options, driver: $driver);
-		$single = Plan::for($still, $options, driver: $animating);
-		$frames = Plan::for($animated, $options, driver: $animating);
-
-		$this->assertFalse($plain->frames);
-		$this->assertFalse($asked->frames);
-		$this->assertFalse($single->frames);
-		$this->assertTrue($frames->frames);
-
-		// probed only for an animated source
-		$this->assertSame([], $driver->runs);
-		$this->assertSame(['animate:Webp'], $animating->runs);
-	}
-
 	public function testForOptions(): void
 	{
 		$source = $this->source(1200, 768);
@@ -376,38 +353,33 @@ class PlanTest extends TestCase
 		$options     = new Options(width: 30, height: 40, crop: 'top left');
 		$size      = new Size(30, 40);
 		$resample  = $orientation->apply($size);
-		$driver    = new FakeDriver();
-		$orienting = new FakeDriver(['orients' => true]);
+		$none      = Orientation::None;
 		$displayed = $source->size();
 		$landscape = $displayed->isLandscape();
 		$upright   = $landscape === true ? new Rect(0, 0, 90, 120) : new Rect(0, 0, 120, 160);
 		$fit       = $landscape === true ? new Size(60, 40) : new Size(30, 45);
 
-		$plans = [
-			Plan::for($source, $options),
-			Plan::for($source, $options, driver: $driver)
-		];
-
-		foreach ($plans as $plan) {
-			$loaded = $plan->scale();
-
-			$this->assertEquals($size, $plan->size());
-			$this->assertEquals($resample, $plan->resample());
-			$this->assertSame($orientation, $plan->orientation);
-			$this->assertEquals(new Rect(...$region), $plan->region());
-			$this->assertEquals(new Size(...$scale), $loaded);
-			$this->assertEquals(new Rect(...$scaled), $plan->region($loaded));
-		}
-
-		$plan   = Plan::for($source, $options, driver: $orienting);
+		// as stored, turned by the source's orientation
+		$plan   = Plan::for($source, $options);
 		$loaded = $plan->scale();
 
 		$this->assertEquals($size, $plan->size());
-		$this->assertEquals($size, $plan->resample());
-		$this->assertSame(Orientation::None, $plan->orientation);
-		$this->assertEquals($upright, $plan->region());
+		$this->assertEquals($resample, $plan->resample());
+		$this->assertEquals(new Rect(...$region), $plan->region());
+		$this->assertEquals(new Size(...$scale), $loaded);
+		$this->assertEquals(new Rect(...$scaled), $plan->region($loaded));
+
+		$this->assertEquals($resample, $plan->resample($orientation));
+		$this->assertEquals($plan->region(), $plan->region(null, $orientation));
+		$this->assertEquals($loaded, $plan->scale($orientation));
+
+		// as displayed, for pixels a library has oriented
+		$loaded = $plan->scale($none);
+
+		$this->assertEquals($size, $plan->resample($none));
+		$this->assertEquals($upright, $plan->region(null, $none));
 		$this->assertEquals($fit, $loaded);
-		$this->assertEquals(new Rect(0, 0, 30, 40), $plan->region($loaded));
+		$this->assertEquals(new Rect(0, 0, 30, 40), $plan->region($loaded, $none));
 	}
 
 	public static function forResizeProvider(): array
@@ -520,11 +492,9 @@ class PlanTest extends TestCase
 	{
 		$source  = new Source(self::FIXTURES . '/gif/animated.gif');
 		$options = new Options();
-		$driver  = new FakeDriver(['animate' => Format::cases()]);
 
-		$plan = Plan::for($source, $options, driver: $driver);
+		$plan = Plan::for($source, $options);
 
-		$this->assertTrue($plan->frames);
 		$this->assertTrue($plan->isCopy());
 	}
 
@@ -694,7 +664,6 @@ class PlanTest extends TestCase
 		$engine  = new Mt19937(42);
 		$random  = new Randomizer($engine);
 		$crops   = [null, 'center', 'top left', 'bottom right', '30% 70%', '100% 0%'];
-		$drivers = [new FakeDriver(), new FakeDriver(['orients' => true])];
 
 		$side = fn (int $max): int => $random->getInt(0, 4) === 0
 			? $random->getInt(1, 20)
@@ -715,18 +684,19 @@ class PlanTest extends TestCase
 				crop:   $crops[$random->getInt(0, count($crops) - 1)]
 			);
 
-			foreach ($drivers as $driver) {
-				$plan     = Plan::for($source, $options, driver: $driver);
-				$canvas   = $plan->orientation->apply($displayed);
-				$resample = $plan->resample();
-				$region   = $plan->region();
-				$scale    = $plan->scale();
-				$oriented = $plan->orientation->apply($resample);
+			// as stored and as a library that orients loads it
+			foreach ([$orientation, Orientation::None] as $left) {
+				$plan     = Plan::for($source, $options);
+				$canvas   = $left->apply($displayed);
+				$resample = $plan->resample($left);
+				$region   = $plan->region(null, $left);
+				$scale    = $plan->scale($left);
+				$oriented = $left->apply($resample);
 				$case     = sprintf(
 					'%d×%d, %s, %s × %s, %s',
 					$canvas->width,
 					$canvas->height,
-					$plan->orientation->name,
+					$left->name,
 					$options->width ?? '-',
 					$options->height ?? '-',
 					$options->crop ?? 'no crop'
@@ -746,7 +716,7 @@ class PlanTest extends TestCase
 						width:  $options->width ?? $options->height ?? $displayed->width,
 						height: $options->height ?? $options->width ?? $displayed->height
 					);
-					$requested = $plan->orientation->apply($requested);
+					$requested = $left->apply($requested);
 					$cut       = static::deviation($region, $requested);
 					$resampled = static::deviation($resample, $requested);
 
@@ -757,7 +727,7 @@ class PlanTest extends TestCase
 				$this->assertLessThanOrEqual($canvas->width, $scale->width, $case);
 				$this->assertLessThanOrEqual($canvas->height, $scale->height, $case);
 
-				$scaled = $plan->region($scale);
+				$scaled = $plan->region($scale, $left);
 
 				$this->assertInside($scaled, $scale, $case);
 
@@ -766,11 +736,32 @@ class PlanTest extends TestCase
 				$this->assertSame($resample->width, $scaled->width, $case);
 				$this->assertSame($resample->height, $scaled->height, $case);
 
-				if ($plan->orientation === Orientation::None && $options->crop === 'bottom right') {
+				if ($left === Orientation::None && $options->crop === 'bottom right') {
 					$this->assertSame($canvas->width, $region->x + $region->width, $case);
 					$this->assertSame($canvas->height, $region->y + $region->height, $case);
 					$this->assertSame($scale->width, $scaled->x + $scaled->width, $case);
 					$this->assertSame($scale->height, $scaled->y + $scaled->height, $case);
+				}
+
+				for ($eighths = 1; $eighths <= 8; $eighths++) {
+					$decoded = new Size(
+						width:  (int)ceil($canvas->width * $eighths / 8),
+						height: (int)ceil($canvas->height * $eighths / 8)
+					);
+
+					$this->assertInside($plan->region($decoded, $left), $decoded, $case);
+				}
+
+				$decoded = new Size(
+					width:  $random->getInt(1, 2 * $canvas->width),
+					height: $random->getInt(1, 2 * $canvas->height)
+				);
+
+				$this->assertInside($plan->region($decoded, $left), $decoded, $case);
+
+				// a JPEG decoder never orients
+				if ($left !== $orientation) {
+					continue;
 				}
 
 				$hint    = $plan->jpegSize();
@@ -797,22 +788,6 @@ class PlanTest extends TestCase
 					$this->assertGreaterThanOrEqual($scale->width, $decoded->width, $case);
 					$this->assertGreaterThanOrEqual($scale->height, $decoded->height, $case);
 				}
-
-				for ($eighths = 1; $eighths <= 8; $eighths++) {
-					$decoded = new Size(
-						width:  (int)ceil($canvas->width * $eighths / 8),
-						height: (int)ceil($canvas->height * $eighths / 8)
-					);
-
-					$this->assertInside($plan->region($decoded), $decoded, $case);
-				}
-
-				$decoded = new Size(
-					width:  $random->getInt(1, 2 * $canvas->width),
-					height: $random->getInt(1, 2 * $canvas->height)
-				);
-
-				$this->assertInside($plan->region($decoded), $decoded, $case);
 			}
 		}
 	}

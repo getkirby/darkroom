@@ -51,6 +51,17 @@ abstract class Driver
 	}
 
 	/**
+	 * Whether the thumb keeps the source's frames
+	 */
+	protected function animated(Plan $plan): bool
+	{
+		// the source first, as probing the library costs more
+		return
+			$plan->source->isAnimated() === true &&
+			$this->canAnimate($plan->format) === true;
+	}
+
+	/**
 	 * Whether the library writes frames of the format and reads them back with their delays
 	 */
 	protected function animates(Format $format): bool
@@ -135,6 +146,19 @@ abstract class Driver
 	}
 
 	abstract public function isAvailable(): bool;
+
+	/**
+	 * What the decoded pixels still need: the source's
+	 * orientation unless the library applies it while loading
+	 */
+	protected function orientation(Plan $plan): Orientation
+	{
+		if ($this->orients($plan->source) === true) {
+			return Orientation::None;
+		}
+
+		return $plan->source->orientation();
+	}
 
 	/**
 	 * Whether the library applies the source's orientation while loading

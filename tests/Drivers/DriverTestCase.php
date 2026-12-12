@@ -47,6 +47,13 @@ abstract class DriverTestCase extends TestCase
 		}
 	}
 
+	protected function animated(Plan $plan): bool
+	{
+		return
+			$plan->source->isAnimated() === true &&
+			$this->driver->canAnimate($plan->format) === true;
+	}
+
 	protected function assertReference(
 		string $name,
 		string $file,
@@ -384,7 +391,7 @@ abstract class DriverTestCase extends TestCase
 
 		$plan = $this->process($fixture, $file, $options);
 
-		if ($plan->frames === false) {
+		if ($this->animated($plan) === false) {
 			$this->markTestSkipped('Keeps no frames of ' . $fixture);
 		}
 
@@ -700,9 +707,9 @@ abstract class DriverTestCase extends TestCase
 
 		$output = new Source($file);
 
-		$this->assertSame($plan->frames, $output->isAnimated());
+		$this->assertSame($this->animated($plan), $output->isAnimated());
 
-		if ($plan->frames === true) {
+		if ($output->isAnimated() === true) {
 			$expected = $this->frames($source);
 			$actual   = $this->frames($file);
 
@@ -750,7 +757,7 @@ abstract class DriverTestCase extends TestCase
 
 		$plan = $this->process('gif/luma.gif', $file, ['width' => 30, 'grayscale' => true]);
 
-		if ($plan->frames === false) {
+		if ($this->animated($plan) === false) {
 			$this->markTestSkipped('Keeps no frames of gif/luma.gif');
 		}
 
@@ -1138,7 +1145,7 @@ abstract class DriverTestCase extends TestCase
 
 		$plan = $this->process($fixture, $file, static::OPTIONS);
 
-		$this->assertFalse($plan->frames);
+		$this->assertFalse($this->animated($plan));
 		$this->assertSame(1, $this->frames($file));
 		$this->assertReference($fixture, $file);
 	}

@@ -207,7 +207,7 @@ final class Cell
 		}
 
 		$time   = (hrtime(true) - $start) / 1e6;
-		$plan   = static::plan($plan);
+		$plan   = static::plan($plan, $this->darkroom);
 		$output = static::facts($path . $extension);
 		$issues = $this->issues($plan, $output);
 		$notes  = [];
@@ -231,12 +231,16 @@ final class Cell
 		];
 	}
 
-	public static function plan(Plan $plan): array
-	{
+	public static function plan(
+		Plan $plan,
+		Darkroom|null $darkroom = null
+	): array {
+		$driver = $darkroom?->driver($plan->source, $plan->format);
+
 		return [
 			'size'   => static::size($plan->size()),
 			'format' => $plan->format->extension(),
-			'frames' => $plan->frames,
+			'frames' => $plan->source->isAnimated() === true && $driver?->canAnimate($plan->format) === true,
 		];
 	}
 
