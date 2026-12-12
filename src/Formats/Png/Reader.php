@@ -38,7 +38,7 @@ final class Reader extends Base
 				return;
 			}
 
-			// libpng ignores EXIF data with JPEG's marker
+			// skips EXIF data with JPEG's marker, which libpng ignores
 			if (
 				$type === 'eXIf' &&
 				Exif::marker($this->handle) === true
@@ -51,7 +51,7 @@ final class Reader extends Base
 	}
 
 	/**
-	 * The color signal of the `cICP` chunk
+	 * The CICP code points of the `cICP` chunk
 	 *
 	 * @return array{int, int, int, int}
 	 */
@@ -118,8 +118,8 @@ final class Reader extends Base
 	}
 
 	/**
-	 * The profile of the first `iCCP` chunk,
-	 * after its name and compression method
+	 * The inflated profile of the first `iCCP` chunk,
+	 * whose data starts with a name and compression method
 	 */
 	public function icc(): string
 	{

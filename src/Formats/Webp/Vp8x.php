@@ -16,7 +16,7 @@ use Darkroom\Size;
 final class Vp8x
 {
 	/**
-	 * The flags, by the chunk each announces
+	 * The flag bit for each chunk it announces
 	 */
 	public const array FLAGS = [
 		'ALPH' => 0x10,
@@ -39,7 +39,7 @@ final class Vp8x
 	}
 
 	/**
-	 * The flags of an extended file, the alpha flag of a lossless one
+	 * The flags of an extended file; only the alpha flag of a lossless one
 	 */
 	public static function flags(string $chunk): int
 	{
@@ -59,7 +59,7 @@ final class Vp8x
 		$length = Bytes::int(substr($chunk, 4, 4), little: true);
 		$data   = substr($chunk, 8, $length);
 
-		// lossy: frame tag, start code, then 14 of 16 bits per side
+		// lossy: frame tag, start code, then each side in the low 14 of 16 bits
 		if (
 			$type === 'VP8 ' &&
 			substr($data, 3, 3) === "\x9D\x01\x2A" &&
@@ -70,7 +70,7 @@ final class Vp8x
 			return new Size($bits & 0x3FFF, $bits >> 16 & 0x3FFF);
 		}
 
-		// lossless: signature, then 14 bits per side − 1
+		// lossless: signature, then each side − 1 in 14 bits
 		if (
 			$type === 'VP8L' &&
 			str_starts_with($data, "\x2F") === true &&
@@ -84,7 +84,7 @@ final class Vp8x
 			);
 		}
 
-		// extended: flags, reserved bytes, then 24 bits per side − 1
+		// extended: flags, reserved bytes, then each side − 1 in 24 bits
 		if ($type === 'VP8X' && strlen($data) === 10) {
 			$bits = Bytes::int(substr($data, 4), little: true);
 

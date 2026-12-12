@@ -109,7 +109,7 @@ readonly class Defaults
 	}
 
 	/**
-	 * A flag, or cases or their values in the order of the cases, each once
+	 * A flag, or a list of cases or their values, in case order without duplicates
 	 *
 	 * @return bool|list<Meta>|null
 	 */

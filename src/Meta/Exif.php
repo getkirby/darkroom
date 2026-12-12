@@ -23,14 +23,13 @@ final class Exif
 	];
 
 	/**
-	 * Bytes of each value of the TIFF types 1 to 13 and EXIF 3.0's UTF-8
+	 * Bytes per value of the TIFF types 1 to 13 and EXIF 3.0's UTF-8 type (129)
 	 */
 	protected const array SIZES = [1 => 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8, 4, 129 => 1];
 
 	/**
-	 * Type, count and value of the entries of the tags
-	 * in `$keep` in the IFD at the offset, without those
-	 * of no type or with a value cut off
+	 * Type, count and value of each entry in the IFD at `$offset` whose
+	 * tag is in `$keep`, skipping unknown types and truncated values
 	 *
 	 * @param array<int, mixed> $keep Tags as keys
 	 * @return array<int, array{int, int, string}>
@@ -61,7 +60,7 @@ final class Exif
 
 			$length = $fields['count'] * (self::SIZES[$fields['type']] ?? 0);
 
-			// in the entry, or at the offset it holds
+			// values up to 4 bytes sit in the entry, longer ones at the offset it holds
 			$value = match (true) {
 				$length <= 4 => substr($entry, 8, $length),
 				default      => substr($tiff, Bytes::int(substr($entry, 8, 4), $little), $length)
@@ -76,10 +75,10 @@ final class Exif
 	}
 
 	/**
-	 * TIFF data with those of the tags that the data has,
-	 * and the orientation unless `None`; none without either
+	 * TIFF data with the tags that the data has, and the orientation
+	 * unless `None`; an empty string if that leaves nothing
 	 *
-	 * @param list<int> $tags In any IFD, as their numbers differ
+	 * @param list<int> $tags From any IFD, as no two IFDs share a number
 	 */
 	public static function filter(
 		string $tiff,
@@ -99,7 +98,7 @@ final class Exif
 	}
 
 	/**
-	 * The entries of the tags by IFD, an EXIF IFD with its version
+	 * The entries of the tags by IFD, with the version in an EXIF IFD
 	 *
 	 * @param list<int> $tags
 	 * @return array<string, array<int, array{int, int, string}>>
@@ -116,7 +115,7 @@ final class Exif
 		foreach (self::POINTERS as $name => $pointer) {
 			$offset = Bytes::int($ifds['IFD0'][$pointer][2] ?? '', $little);
 
-			// as written, not as the data has it
+			// `write()` sets the pointers to the new offsets
 			unset($ifds['IFD0'][$pointer]);
 
 			if ($offset > 0) {
@@ -124,7 +123,7 @@ final class Exif
 			}
 		}
 
-		// the version only with other tags
+		// drops an EXIF IFD that would hold only the version
 		if (array_keys($ifds['EXIF'] ?? []) === [0x9000]) {
 			unset($ifds['EXIF']);
 		}
@@ -133,7 +132,7 @@ final class Exif
 	}
 
 	/**
-	 * The byte order of TIFF data, none for other data
+	 * Whether TIFF data is little-endian, `null` for other data
 	 */
 	protected static function little(string $data): bool|null
 	{
@@ -174,8 +173,8 @@ final class Exif
 		$start = (int)ftell($handle);
 		$head  = (string)fread($handle, 6);
 
-		// after JPEG's marker, which some writers keep in other
-		// containers; read on, as seeking back costs more
+		// skips JPEG's marker, which some writers keep in other
+		// containers, without seeking back, which costs more
 		if ($head === "Exif\0\0") {
 			$start += 6;
 			$head   = '';
@@ -186,12 +185,12 @@ final class Exif
 		$orientation = 1;
 
 		if ($little !== null) {
-			// counted from the start of the TIFF header
+			// the IFD offset counts from the start of the TIFF header
 			$offset = Bytes::int(substr($head, 4), $little);
 			Bytes::seek($handle, $start + $offset);
 
 			// the number of entries, then 12 bytes each;
-			// one cut off is left out
+			// a truncated entry is left out
 			$count   = Bytes::int((string)fread($handle, 2), $little);
 			$entries = Bytes::bytes($handle, min($count, Bytes::STEPS) * 12);
 			$format  = $little === true ? 'vtag/vtype/x4/Vvalue' : 'ntag/ntype/x4/Nvalue';
@@ -249,7 +248,7 @@ final class Exif
 			return [];
 		}
 
-		// what ext-exif adds about the stream itself
+		// drops what ext-exif adds about the stream itself
 		unset($tags['FILE'], $tags['COMPUTED']);
 
 		return $tags;
@@ -278,8 +277,8 @@ final class Exif
 	}
 
 	/**
-	 * TIFF data of the IFDs that have entries, IFD0 first and pointing
-	 * to the others, then the values longer than their entries
+	 * TIFF data of the IFDs that have entries: IFD0 first, pointing to
+	 * the others, then the values too long to fit their entries
 	 *
 	 * @param array<string, array<int, array{int, int, string}>> $ifds
 	 */
@@ -298,7 +297,7 @@ final class Exif
 		$offsets  = [];
 		$offset   = 8;
 
-		// the number of entries, 12 bytes each, the next IFD's offset
+		// each IFD: the number of entries, 12 bytes per entry, the next IFD's offset
 		foreach ($ifds as $name => $entries) {
 			$count          = count($entries) + ($name === 'IFD0' ? $pointers : 0);
 			$offsets[$name] = $offset;
@@ -314,7 +313,7 @@ final class Exif
 		$tiff   = ($little === true ? "II*\0" : "MM\0*") . pack($long, 8);
 		$values = '';
 
-		// in ascending order; values at even offsets
+		// entries sorted by tag; long values padded to even offsets
 		foreach ($ifds as $entries) {
 			ksort($entries);
 

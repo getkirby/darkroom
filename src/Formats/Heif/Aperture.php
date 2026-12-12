@@ -68,7 +68,7 @@ final class Aperture
 		int $image,
 		bool $horizontal
 	): array {
-		// the size a / b and the centre's offset c / d
+		// `clap` holds the size as a / b and the centre's offset as c / d
 		$axis   = $horizontal === true ? 0 : 8;
 		$length = Bytes::int(substr($clap, $axis, 8));
 		$offset = Bytes::int(substr($clap, 16 + $axis, 8));

@@ -16,7 +16,7 @@ use Darkroom\Containers\Layout;
 final class Properties
 {
 	/**
-	 * Item's property indexes from an `ipma` box
+	 * The item's property indexes from an `ipma` box, `null` if it doesn't list the item
 	 *
 	 * @param resource $handle
 	 * @return list<int>|null
@@ -34,11 +34,11 @@ final class Properties
 		$position = $ipma->position;
 		$end      = strlen($data) - $id;
 
-		// flag 1 with 16-bit indexes, else 8-bit ones
+		// flag 1 means 16-bit indexes, else they are 8-bit
 		$size = ($ipma->flags() & 1) === 1 ? 2 : 1;
 		$mask = $size === 2 ? 0x7FFF : 0x7F;
 
-		// ID, number of indexes, indexes
+		// each entry: item ID, number of indexes, the indexes
 		for (
 			$step = 0;
 			$step < $entries && $position < $end;
@@ -74,7 +74,7 @@ final class Properties
 	 *
 	 * @param resource $handle
 	 * @param list<string> $types
-	 * @param $bytes Read of each
+	 * @param $bytes How many bytes to read of each
 	 * @return list<array{string, string}>
 	 */
 	public static function of(
@@ -85,7 +85,7 @@ final class Properties
 		$primary = 0;
 		$iprp    = null;
 
-		// in one walk, as this runs for every header
+		// finds both in one walk, as this runs for every header
 		foreach (Meta::walk($handle) as $type => $length) {
 			match ($type) {
 				'iprp'  => $iprp    = [(int)ftell($handle), $length],
@@ -106,8 +106,8 @@ final class Properties
 		$indexes = null;
 		$boxes   = 0;
 
-		// the first `ipco`, and the first `ipma`
-		// that lists the item, of at most four
+		// the first `ipco`, and the first of at most
+		// four `ipma` boxes that lists the item
 		Bytes::seek($handle, $iprp[0]);
 
 		foreach (Layout::Box->walk($handle, $iprp[1]) as $type => $length) {

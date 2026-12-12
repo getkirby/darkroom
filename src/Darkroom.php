@@ -95,9 +95,9 @@ final class Darkroom
 	}
 
 	/**
-	 * The output format, for callers without a file name yet:
-	 * the first a driver writes of `$format`,
-	 * the source's if allowed, the allowed ones
+	 * The output format for callers without a file name yet: the first
+	 * that a driver writes of `$format`, the source's format if allowed,
+	 * then the allowed ones in order
 	 *
 	 * @param array<Format|string> $allowed
 	 *
@@ -187,8 +187,8 @@ final class Darkroom
 	}
 
 	/**
-	 * Writes the EXIF tags the plan keeps of its source and the
-	 * driver's profile into the thumb, where its format has a place
+	 * Writes the source's EXIF tags that the plan keeps and the
+	 * driver's profile into the thumb, if its format can hold them
 	 */
 	protected function meta(
 		Plan $plan,
@@ -222,7 +222,7 @@ final class Darkroom
 
 	/**
 	 * In the format of the options or defaults if a
-	 * driver writes it, else as `::format()` falls back
+	 * driver writes it, else falling back like `::format()`
 	 *
 	 * @throws UnsupportedException For an unreadable source or without a driver
 	 * @throws LimitException Above the pixel limit
@@ -288,7 +288,7 @@ final class Darkroom
 			);
 		}
 
-		// a plan as it is
+		// a given plan is used as it is
 		if ($src instanceof Plan) {
 			$plan = $src;
 		} else {
@@ -308,9 +308,6 @@ final class Darkroom
 	}
 
 	/**
-	 * Writes the image from the handle into the file
-	 * through the writer
-	 *
 	 * @param class-string<Writer> $writer
 	 * @param resource $in
 	 */

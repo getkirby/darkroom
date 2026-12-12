@@ -58,7 +58,7 @@ final class Bytes
 			$bytes = strrev($bytes);
 		}
 
-		// up to 7 bytes in hex, else the lowest 8
+		// up to 7 bytes fit through hex, longer data keeps its lowest 8 bytes
 		if (strlen($bytes) < 8) {
 			return (int)hexdec(bin2hex($bytes));
 		}

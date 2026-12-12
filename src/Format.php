@@ -45,7 +45,7 @@ enum Format
 			];
 		}
 
-		// as literals, as the readers' constants would load their classes
+		// signatures as literals, as the readers' constants would autoload their classes
 		return match (true) {
 			str_starts_with($bytes, "\xFF\xD8\xFF") => self::Jpeg,
 			str_starts_with($bytes, "\x89PNG\r\n\x1A\n") => self::Png,

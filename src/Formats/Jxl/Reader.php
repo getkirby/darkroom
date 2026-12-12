@@ -35,7 +35,7 @@ final class Reader extends Base
 	}
 
 	/**
-	 * The codestream's headers
+	 * The start of the codestream, enough for its headers
 	 */
 	protected function codestream(): string
 	{
@@ -43,7 +43,7 @@ final class Reader extends Base
 
 		$data = (string)fread($this->handle, 12);
 
-		// a bare codestream, or none
+		// no container: a bare codestream, or not JPEG XL
 		if ($data !== self::SIGNATURE) {
 			return $data . (string)fread($this->handle, Codestream::LENGTH - 12);
 		}
@@ -51,7 +51,7 @@ final class Reader extends Base
 		$data = '';
 
 		foreach (Layout::Box->walk($this->handle) as $type => $length) {
-			// partial codestreams start with their index
+			// `jxlp` boxes start with a 4-byte index
 			if ($type === 'jxlp') {
 				$part  = Bytes::bytes($this->handle, min($length, Codestream::LENGTH + 4 - strlen($data)));
 				$data .= substr($part, 4);
@@ -69,9 +69,6 @@ final class Reader extends Base
 		return $data;
 	}
 
-	/**
-	 * The `Exif` box
-	 */
 	public function exif(): string
 	{
 		$boxes  = $this->boxes();

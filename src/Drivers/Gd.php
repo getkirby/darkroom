@@ -49,8 +49,8 @@ final class Gd extends Driver
 		$factor   = 1 << $halvings;
 		$area     = $factor * $factor;
 
-		// shrinking and doubling back add a variance of
-		// (area - 1) / 3, each pass 1/2 at its scale
+		// shrinking and growing back add a variance of (area − 1) / 3, each
+		// smoothing pass 1/2 at its scale; `$passes` makes up the rest of σ²
 		$passes = (int)round((6 * $sigma * $sigma - 2 * $area + 2) / (3 * $area));
 
 		for ($level = $halvings; $level >= 0; $level--) {
@@ -121,8 +121,9 @@ final class Gd extends Driver
 		Plan $plan,
 		string $file
 	): void {
-		// encoders without alpha would keep the colors under it; JPEG
-		// decodes opaque, and no step after decoding adds transparency
+		// flattens onto white, as encoders without alpha would show the colors
+		// under transparent pixels; opaque sources such as JPEG need none, as
+		// no step after decoding adds transparency
 		if (
 			$plan->format->isOpaque() === true &&
 			$plan->source->format()->isOpaque() === false
@@ -132,7 +133,7 @@ final class Gd extends Driver
 
 		imagesavealpha($image, true);
 
-		// GIF knows one transparent color instead of alpha
+		// GIF has one transparent color instead of an alpha channel
 		if ($plan->format === Format::Gif) {
 			static::threshold($image);
 
@@ -208,8 +209,8 @@ final class Gd extends Driver
 	}
 
 	/**
-	 * The source's profile if it describes RGB colors,
-	 * by the color space in its header
+	 * The source's profile, which GD drops, if its
+	 * header names RGB as the color space
 	 */
 	public function icc(Plan $plan): string|null
 	{
@@ -241,8 +242,8 @@ final class Gd extends Driver
 	): GdImage {
 		$turns = $orientation->turns();
 
-		// a half turn in place, as `imagerotate()` copies;
-		// GD turns counterclockwise
+		// flips both ways for a half turn, as `imagerotate()`
+		// copies the image; GD rotates counterclockwise
 		if ($turns === 2) {
 			imageflip($image, IMG_FLIP_BOTH);
 		} elseif ($turns > 0) {
@@ -288,9 +289,9 @@ final class Gd extends Driver
 			return;
 		}
 
-		// four bytes a pixel: the source (twice for PNG, whose rows GD
-		// reads whole before copying), the resampled image, a copy of it,
-		// and the encoded image, at most about as large, twice while copied
+		// four bytes per pixel for the source, twice for PNG as GD reads all
+		// rows before copying them, and four times the resampled size: the
+		// image, a copy, and the encoded image, about as large and twice while copied
 		$resample = $plan->resample();
 		$copies   = $plan->source->format() === Format::Png ? 2 : 1;
 		$pixels   = $plan->source->size()->pixels() * $copies + $resample->pixels() * 4;
@@ -310,8 +311,8 @@ final class Gd extends Driver
 	{
 		static::preflight($plan);
 
-		// GD reports failures as warnings,
-		// except libpng's, which it recovers from
+		// turns GD's warnings into exceptions, except
+		// libpng's, which GD recovers from
 		set_error_handler(static function (int $level, string $message): bool {
 			if (str_contains($message, 'libpng warning: ') === true) {
 				return true;
@@ -353,7 +354,7 @@ final class Gd extends Driver
 			$whole
 		);
 
-		// libgd would keep the chroma whole from 90 on
+		// stays below 90, from which libgd keeps chroma whole
 		if ($whole === true && $kept === false) {
 			return min($quality, 89);
 		}
@@ -363,8 +364,8 @@ final class Gd extends Driver
 
 	protected function reads(Source $source): bool
 	{
-		// GD returns a GIF's first frame off its screen
-		// and AVIF's coded image around its clean aperture
+		// GD returns a GIF's first frame without its screen
+		// and AVIF's coded image instead of its clean aperture
 		if ($source->canvas() !== null) {
 			return false;
 		}
@@ -441,15 +442,15 @@ final class Gd extends Driver
 		$height = imagesy($image);
 		$cut    = static::blank($width, $height);
 
-		// at least half transparent becomes fully transparent,
-		// which blending leaves as the clear canvas under it
+		// makes pixels at least half transparent fully transparent,
+		// so blending leaves the clear canvas under them
 		imagefilter($image, IMG_FILTER_COLORIZE, 0, 0, 0, 63);
 		imagefilledrectangle($cut, 0, 0, $width - 1, $height - 1, self::CLEAR);
 		imagealphablending($cut, true);
 		imagecopy($cut, $image, 0, 0, 0, 0, $width, $height);
 		imagecolortransparent($cut, self::CLEAR);
 
-		// merging copies the others without alpha
+		// merging copies the other pixels as opaque
 		// and skips the transparent color
 		imagefilledrectangle($image, 0, 0, $width - 1, $height - 1, self::CLEAR);
 		imagecopymerge($image, $cut, 0, 0, 0, 0, $width, $height, 100);

@@ -20,7 +20,7 @@ use Darkroom\Size;
 final class Reader extends Base
 {
 	/**
-	 * By a horizontal flip or none,
+	 * By horizontal flip (0 none, 1 flipped),
 	 * then by clockwise quarter turns
 	 */
 	protected const array ORIENTATIONS = [
@@ -39,7 +39,7 @@ final class Reader extends Base
 	];
 
 	/**
-	 * The clean aperture, which some decoders ignore
+	 * The clean aperture, which some decoders ignore; `null` if it covers the image
 	 */
 	public function canvas(): Rect|null
 	{
@@ -54,7 +54,7 @@ final class Reader extends Base
 	}
 
 	/**
-	 * The color signal in the primary item's `nclx` color property
+	 * The CICP code points of the primary item's `nclx` color property
 	 *
 	 * @return array{int, int, int, int}
 	 */
@@ -62,7 +62,7 @@ final class Reader extends Base
 	{
 		$properties = Properties::of($this->handle, ['colr']);
 
-		// the type, three 16-bit codes, the range in the top bit
+		// `nclx`, three 16-bit codes, then the full range flag in the top bit
 		foreach ($properties as [, $data]) {
 			if (
 				str_starts_with($data, 'nclx') === true &&
@@ -98,7 +98,7 @@ final class Reader extends Base
 		$iloc    = Iloc::from($meta);
 		$extents = $iloc->extents([$item => 'Exif']);
 
-		// its first extent
+		// only its first extent
 		[$offset, $length] = $extents[$item][0] ?? [0, 0];
 
 		Bytes::seek($this->handle, $offset);
@@ -119,13 +119,13 @@ final class Reader extends Base
 		$turns        = 0;
 
 		foreach ($properties as [$type, $data]) {
-			// anticlockwise quarter turns
+			// `irot` turns anticlockwise
 			if ($type === 'irot') {
 				$turns -= Bytes::int($data) & 3;
 			}
 
-			// a mirror after the turns is a flip before them, the turns reversed;
-			// mirroring top and bottom (0) is a flip and half a turn
+			// a mirror after the turns equals a flip before them with the turns
+			// reversed; mirroring top and bottom (axis 0) is a flip and half a turn
 			if ($type === 'imir') {
 				$flip  = 1 - $flip;
 				$turns = (Bytes::int($data) & 1) === 1 ? -$turns : 2 - $turns;

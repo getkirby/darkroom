@@ -28,7 +28,7 @@ final readonly class Plan
 	}
 
 	/**
-	 * The part to cut, as displayed, and the size to scale it to
+	 * The part to cut and the size to scale it to, both as displayed
 	 *
 	 * @return array{Rect, Size}
 	 */
@@ -78,7 +78,7 @@ final readonly class Plan
 
 		$focus ??= Gravity::Center->focus();
 
-		// from the original, so every size of a ratio cuts the same part
+		// cut from the original's size, so all thumb sizes of a ratio show the same part
 		if ($ratio !== null) {
 			$area = static::shape($ratio, $original->width, $original->height);
 			$crop = $focus->place($area, $original);
@@ -132,8 +132,8 @@ final readonly class Plan
 	}
 
 	/**
-	 * Whether it writes the source's pixels as they are,
-	 * so that `Darkroom::strip()` only changes the meta
+	 * Whether the thumb keeps the source's pixels as they are,
+	 * so that `Darkroom::strip()` can make it without decoding
 	 */
 	public function isCopy(): bool
 	{
@@ -141,7 +141,7 @@ final readonly class Plan
 		$input    = $this->source->format();
 		$options  = $this->options;
 
-		// nothing scales up, so the full size leaves nothing cut
+		// thumbs never scale up, so one at full size isn't cropped
 		return
 			$this->size->width === $original->width &&
 			$this->size->height === $original->height &&
@@ -154,8 +154,8 @@ final readonly class Plan
 	}
 
 	/**
-	 * What to ask a JPEG decoder for, so it loads
-	 * the smallest M/8 that covers 1.5 × `::scale()`
+	 * The size to ask a JPEG decoder for, so it decodes at
+	 * the smallest scale M/8 that covers 1.5 × `::scale()`
 	 */
 	public function jpegSize(): Size
 	{
@@ -173,8 +173,8 @@ final readonly class Plan
 			ceil(12 * $scale->height / $size->height)
 		));
 
-		// half an eighth below M/8, so decoders that
-		// round and those that cover both load M/8
+		// half an eighth below M/8, so decoders that round to the
+		// nearest eighth and those that round up both pick M/8
 		return new Size(
 			max($scale->width, (int)ceil($size->width * (2 * $eighths - 1) / 16)),
 			max($scale->height, (int)ceil($size->height * (2 * $eighths - 1) / 16))
@@ -182,8 +182,8 @@ final readonly class Plan
 	}
 
 	/**
-	 * Names what the plan writes, without the format;
-	 * plans that write the same image from a source share it
+	 * Identifies the thumb apart from its format:
+	 * plans that make the same image from a source share it
 	 */
 	public function key(): Key
 	{
@@ -212,10 +212,8 @@ final readonly class Plan
 	}
 
 	/**
-	 * The rectangle to cut, as decoded, from the source at full
-	 * size or shrunk to `$decoded`, which must cover `::scale()`
-	 *
-	 * @param $orientation What the decoded pixels still need, the source's unless given
+	 * The rectangle to cut from the decoded image before `$orientation` is
+	 * applied; `$decoded` is its size if loaded smaller, at least `::scale()`
 	 */
 	public function region(
 		Size|null $decoded = null,
@@ -246,9 +244,7 @@ final readonly class Plan
 	}
 
 	/**
-	 * The size to scale the region to, as decoded
-	 *
-	 * @param $orientation What the decoded pixels still need, the source's unless given
+	 * The size to scale the region to, before `$orientation` is applied
 	 */
 	public function resample(Orientation|null $orientation = null): Size
 	{
@@ -270,9 +266,7 @@ final readonly class Plan
 	}
 
 	/**
-	 * The size to load the whole source at, as decoded
-	 *
-	 * @param $orientation What the decoded pixels still need, the source's unless given
+	 * The size to load the whole source at, before `$orientation` is applied
 	 */
 	public function scale(Orientation|null $orientation = null): Size
 	{
@@ -287,8 +281,8 @@ final readonly class Plan
 	}
 
 	/**
-	 * The largest size of the ratio in the box
-	 * of the sides, of which one may be open
+	 * The largest size with the ratio that fits
+	 * `$width` × `$height`; `null` leaves a side open
 	 */
 	protected static function shape(
 		float $ratio,

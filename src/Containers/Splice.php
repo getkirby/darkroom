@@ -5,7 +5,8 @@ declare(strict_types = 1);
 namespace Darkroom\Containers;
 
 /**
- * Copies spans of a stream and writes data in order
+ * Copies spans of a stream and writes data between them
+ * in order, merging adjacent spans into one copy
  *
  * @internal
  */
@@ -38,7 +39,7 @@ final class Splice
 	}
 
 	/**
-	 * Copies what is left to copy
+	 * Copies the pending span
 	 */
 	public function flush(): void
 	{

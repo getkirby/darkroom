@@ -61,8 +61,7 @@ final class Imagick extends Driver
 	{
 		$profile = static::profile($frame);
 
-		// the profile's color space, after its size,
-		// CMM, version and class
+		// the color space in the profile's header
 		if (substr($profile, 16, 4) === 'CMYK') {
 			$frame->profileImage('icc', static::srgb());
 		}
@@ -96,7 +95,7 @@ final class Imagick extends Driver
 			'y'      => 0,
 		];
 
-		// coalescing copies even a frame that fills its screen
+		// skips coalescing, which copies even a frame that fills its screen
 		if ($image->getNumberImages() === 1 && $page === $full) {
 			return $image;
 		}
@@ -105,8 +104,8 @@ final class Imagick extends Driver
 	}
 
 	/**
-	 * The sample where libheif loads the decoder
-	 * as a plugin, else whether there is a coder
+	 * Whether a sample decodes, where libheif loads the
+	 * decoder as a plugin, else whether there is a coder
 	 */
 	protected function decodes(Format $format): bool
 	{
@@ -149,14 +148,14 @@ final class Imagick extends Driver
 
 		[$quality, $whole] = Quality::for($plan->format, $plan->quality);
 
-		// JPEG and WebP read the image's quality,
-		// AVIF and JPEG XL the wand's
+		// AVIF and JPEG XL read the wand's quality,
+		// JPEG and WebP each frame's, set below
 		$image->setCompressionQuality($quality);
 		$image->setInterlaceScheme($plan->interlace ? Image::INTERLACE_PLANE : Image::INTERLACE_NO);
 
-		// chroma whole or at half resolution both ways (4:2:0),
-		// where ImageMagick would keep the source's or,
-		// from quality 90 on, write it whole
+		// chroma whole or at half resolution both ways (4:2:0), where
+		// ImageMagick would keep the source's subsampling or, from
+		// quality 90 on, write chroma whole
 		if ($plan->format === Format::Jpeg) {
 			$image->setOption(
 				'jpeg:sampling-factor',
@@ -174,8 +173,8 @@ final class Imagick extends Driver
 			);
 		}
 
-		// zlib's default, where PNG would read
-		// the quality's tens as the level
+		// zlib's default level, as the PNG encoder
+		// would read the quality's tens as the level
 		if ($plan->format === Format::Png) {
 			$image->setOption('png:compression-level', '6');
 		}
@@ -188,8 +187,8 @@ final class Imagick extends Driver
 				$frame->setImageDepth(8);
 			}
 
-			// on white, as encoders without alpha
-			// would keep the colors under it
+			// flattens onto white, as encoders without alpha
+			// would show the colors under transparent pixels
 			if ($plan->format->isOpaque() === true) {
 				$frame->setImageBackgroundColor('white');
 				$frame->setImageAlphaChannel(Image::ALPHACHANNEL_REMOVE);
@@ -227,7 +226,7 @@ final class Imagick extends Driver
 			$frame->blurImage(0, $plan->options->blur);
 		}
 
-		// the kernel the other drivers use
+		// the same kernel as the other drivers
 		if ($plan->options->sharpen !== null) {
 			$matrix = Sharpen::kernel($plan->options->sharpen);
 			$kernel = ImagickKernel::fromMatrix($matrix);
@@ -247,7 +246,7 @@ final class Imagick extends Driver
 
 		$region = $plan->region($decoded, $orientation);
 
-		// cropping copies even the whole frame
+		// crops only a part, as cropping copies even the whole frame
 		if (
 			$region->width < $decoded->width ||
 			$region->height < $decoded->height
@@ -259,12 +258,12 @@ final class Imagick extends Driver
 				$region->y
 			);
 
-			// the crop would keep its offset into the frame
+			// resets the page, as the crop would keep its offset into the frame
 			$frame->setImagePage(0, 0, 0, 0);
 		}
 
-		// ImageMagick's filter: Lanczos,
-		// Mitchell for alpha and palettes
+		// ImageMagick's default filter: Lanczos,
+		// or Mitchell for alpha and palettes
 		$frame->resizeImage(
 			$resample->width,
 			$resample->height,
@@ -303,7 +302,7 @@ final class Imagick extends Driver
 			return parent::info();
 		}
 
-		// `ImageMagick 7.1.2-31 Q16-HDRI …`
+		// such as `ImageMagick 7.1.2-31 Q16-HDRI …`
 		$version = explode(' ', Image::getVersion()['versionString']);
 
 		return [
@@ -357,8 +356,8 @@ final class Imagick extends Driver
 		$source = $plan->source->size();
 		$pixels = $source->pixels();
 
-		// libheif decodes the coded image, larger than the clean
-		// aperture, within the square of the shorter side limit
+		// at least the limit's square root per side, as libheif decodes
+		// the coded image, which can be larger than the clean aperture
 		$side = max(
 			$source->width,
 			$source->height,
@@ -368,12 +367,12 @@ final class Imagick extends Driver
 		return $limits + [
 			Image::RESOURCETYPE_WIDTH      => $side,
 			Image::RESOURCETYPE_HEIGHT     => $side,
-			// a larger frame goes to the disk, within its limit
+			// a larger frame goes to the disk cache, within the disk limit
 			Image::RESOURCETYPE_AREA       => $limit + 1,
-			// ImageMagick refuses a list as long as its limit
+			// one more, as ImageMagick refuses a list as long as its limit
 			Image::RESOURCETYPE_LISTLENGTH => intdiv($limit, $pixels) + 1,
-			// spilled onto the disk, the pixel cache
-			// holds `limit` pixels of four 32-bit channels
+			// room on the disk for `limit` pixels
+			// of four 32-bit channels
 			Image::RESOURCETYPE_DISK       => $limit * 16,
 		];
 	}
@@ -419,9 +418,9 @@ final class Imagick extends Driver
 		$previous = static::limit($limits);
 		$time     = (int)ini_get('max_execution_time');
 
-		// PHP's timer doesn't stop ImageMagick;
-		// left set, as no later image of the request
-		// may take longer, and PHP_INT_MAX overflows its clock
+		// PHP's timer doesn't stop ImageMagick, so it gets PHP's limit;
+		// it stays set, as no later image of the request may take longer,
+		// and resetting it to PHP_INT_MAX would overflow its clock
 		if ($time > 0) {
 			Image::setResourceLimit(Image::RESOURCETYPE_TIME, $time);
 		}
@@ -467,7 +466,7 @@ final class Imagick extends Driver
 	}
 
 	/**
-	 * Without meta but the color profile
+	 * Removes all meta but the color profile
 	 */
 	protected static function strip(Image $frame): void
 	{

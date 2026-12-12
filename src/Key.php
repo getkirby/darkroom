@@ -62,8 +62,8 @@ final readonly class Key implements Stringable
 			$parts[] = 'interlace';
 		}
 
-		// the EXIF categories it keeps:
-		// none, all as `exif`, else by code
+		// the kept EXIF categories: none adds nothing,
+		// all add `exif`, some add `exif` and their codes
 		$kept  = Meta::kept($plan->strip);
 		$codes = array_map(fn (Meta $category) => $category->code(), $kept);
 
@@ -95,7 +95,7 @@ final readonly class Key implements Stringable
 	}
 
 	/**
-	 * The parts of a key in order, each optional but size and quality
+	 * The parts of a key in order; all but size and quality are optional
 	 *
 	 * @return non-empty-string
 	 */
@@ -108,8 +108,8 @@ final readonly class Key implements Stringable
 	}
 
 	/**
-	 * The options the key names, all set
-	 * so that defaults change nothing
+	 * The options the key names, each set explicitly
+	 * so that defaults can't change them
 	 */
 	public function toOptions(): Options
 	{
@@ -127,7 +127,7 @@ final readonly class Key implements Stringable
 			);
 		}
 
-		// strips what a list doesn't name, so that it keeps no category added since
+		// strips every category the key doesn't name, so one added later isn't kept
 		$codes = explode('-', substr((string)$match[12], 6));
 		$strip = match ($match[12]) {
 			null    => true,

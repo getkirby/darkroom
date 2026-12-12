@@ -26,7 +26,7 @@ final class Codestream
 	public const string SIGNATURE = "\xFF\x0A";
 
 	/**
-	 * Up to 32 bits from `$position` on, lowest first
+	 * Reads up to 32 bits from bit `$position` on, lowest first, and advances it
 	 */
 	public static function bits(
 		string $data,
@@ -54,7 +54,7 @@ final class Codestream
 			return [new Header(), false];
 		}
 
-		// room for a read of 8 bytes at the end
+		// padded so that `bits()` can always unpack 8 bytes
 		$data     = str_pad($data, self::LENGTH + 8, "\0");
 		$position = 16;
 		$size     = self::size($data, $position);
@@ -63,8 +63,8 @@ final class Codestream
 			return [new Header(), false];
 		}
 
-		// ImageMetadata: all default, extra fields,
-		// orientation, intrinsic size, preview, animation
+		// the ImageMetadata fields in order: all default, extra
+		// fields, orientation, intrinsic size, preview, animation
 		if (
 			self::bits($data, $position, 1) === 1 ||
 			self::bits($data, $position, 1) === 0

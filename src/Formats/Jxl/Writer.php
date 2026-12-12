@@ -19,8 +19,8 @@ final class Writer extends Base
 	protected const array KEEP = ['JXL ', 'ftyp', 'jxlc', 'jxli', 'jxll', 'jxlp'];
 
 	/**
-	 * Keeps the boxes in `KEEP`, an `Exif` box after
-	 * the file type, wrapping a bare codestream for it
+	 * Keeps the boxes in `KEEP` and adds an `Exif` box after
+	 * `ftyp`, wrapping a bare codestream in a container for it
 	 *
 	 * @param resource $handle
 	 * @param resource $out
@@ -55,7 +55,7 @@ final class Writer extends Base
 			return;
 		}
 
-		// a bare codestream in a last box of size 0, to the end
+		// wraps a bare codestream in a last box of size 0, which runs to the end
 		if ($box !== '' && str_starts_with($head, Codestream::SIGNATURE) === true) {
 			$ftyp = Layout::Box->chunk('ftyp', 'jxl ' . pack('N', 0) . 'jxl ');
 			fwrite($out, Reader::SIGNATURE . $ftyp . $box . pack('N', 0) . 'jxlc');

@@ -24,7 +24,7 @@ final class Writer extends Base
 	public const bool ORIENTS = true;
 
 	/**
-	 * An `iCCP` chunk of the profile
+	 * The profile as an `iCCP` chunk
 	 */
 	protected static function profile(string $profile): string
 	{
@@ -40,8 +40,8 @@ final class Writer extends Base
 	}
 
 	/**
-	 * Keeps the critical chunks and those
-	 * in `KEEP`; the meta after the header
+	 * Keeps the critical chunks and those in
+	 * `KEEP`, and writes the meta after `IHDR`
 	 *
 	 * @param resource $handle
 	 * @param resource $out

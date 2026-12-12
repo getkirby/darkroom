@@ -44,8 +44,8 @@ enum Orientation: int
 	}
 
 	/**
-	 * Where `$rect` on the image displayed at `$size`
-	 * lies before the orientation is applied
+	 * Maps `$rect` on the displayed image of `$size`
+	 * to the stored pixels, before the orientation is applied
 	 */
 	public function map(Rect $rect, Size $size): Rect
 	{

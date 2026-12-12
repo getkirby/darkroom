@@ -29,7 +29,7 @@ final class Items
 		$described = [];
 
 		foreach ($meta->boxes('iref', 4) as $type => $size) {
-			// from, number of references, to
+			// a reference: from ID, number of references, to IDs
 			$data  = Bytes::bytes($meta->handle, $id + 2);
 			$from  = Bytes::int(substr($data, 0, $id));
 			$count = Bytes::int(substr($data, $id, 2));
@@ -58,7 +58,7 @@ final class Items
 	}
 
 	/**
-	 * Whether the list holds the entry at a multiple of its length
+	 * Whether the list of fixed-length entries holds the entry
 	 */
 	public static function contains(string $list, string $entry): bool
 	{
@@ -100,7 +100,7 @@ final class Items
 	}
 
 	/**
-	 * The first of the items with a `cdsc` reference to the item
+	 * The first of `$items` with a `cdsc` reference to `$item`
 	 *
 	 * @param list<int> $items
 	 */
@@ -113,7 +113,7 @@ final class Items
 		$id    = $head->width();
 		$entry = FullBox::field($item, $id);
 
-		// an item too large for the references' IDs
+		// the item's ID doesn't fit the references' ID size
 		if ($entry === null) {
 			return null;
 		}
@@ -123,7 +123,7 @@ final class Items
 				continue;
 			}
 
-			// from, number of references, to
+			// a reference: from ID, number of references, to IDs
 			$data  = Bytes::bytes($meta->handle, $id + 2);
 			$from  = Bytes::int(substr($data, 0, $id));
 			$count = Bytes::int(substr($data, $id, 2));
@@ -163,8 +163,8 @@ final class Items
 				continue;
 			}
 
-			// 32-bit IDs from version 3; then the protection
-			// index, and from version 2 the item type
+			// the item ID, 32 bits from version 3 on, then the protection
+			// index and, from version 2 on, the item type
 			$item = $infe->int($infe->width(3));
 			$infe->position += 2;
 			$items[$item] = $infe->version >= 2 ? $infe->bytes(4) : '';

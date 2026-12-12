@@ -9,7 +9,8 @@ use Darkroom\Orientation;
 use Darkroom\Size;
 
 /**
- * Size as stored, orientation and format from a reader
+ * What a reader finds: the size as stored,
+ * before orientation, the orientation and the format
  *
  * @internal
  */

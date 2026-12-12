@@ -65,7 +65,7 @@ final class FullBox
 	}
 
 	/**
-	 * The bytes after the position
+	 * The number of bytes left to read
 	 */
 	public function left(): int
 	{

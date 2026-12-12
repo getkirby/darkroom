@@ -60,8 +60,8 @@ final class Writer extends Base
 	}
 
 	/**
-	 * Copies the image with its meta blanked in place, as offsets
-	 * point past it; false where `$exif` doesn't fit
+	 * Copies the image and overwrites its meta in place, as removing it
+	 * would break the offsets that point past it; `false` if `$exif` doesn't fit
 	 *
 	 * @param resource $out
 	 */
@@ -81,7 +81,7 @@ final class Writer extends Base
 		$blanks  = [];
 		$last    = 0;
 
-		// in one extent of the image's own item
+		// the new EXIF data must fit the single extent of the image's `Exif` item
 		if ($exif !== '') {
 			$room = $own === null ? [] : $extents[$own] ?? [];
 
@@ -90,7 +90,7 @@ final class Writer extends Base
 			}
 		}
 
-		// the data in the first extent, the padding in all
+		// the blank data goes into the first extent, padding fills the rest
 		foreach ($extents as $item => $list) {
 			[$data, $pad] = self::BLANKS[$items[$item]];
 			$data         = $item === $own ? $exif : $data;
@@ -109,7 +109,7 @@ final class Writer extends Base
 				continue;
 			}
 
-			// as a `free` box of zeros
+			// other top-level boxes become `free` boxes of zeros
 			$from     = (int)ftell($handle);
 			$blanks[] = [$start + 4, 4, 'free', ''];
 			$blanks[] = [$from, $end - $from, '', "\0"];

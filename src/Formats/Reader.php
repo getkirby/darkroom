@@ -9,14 +9,14 @@ use Darkroom\Format;
 use Darkroom\Rect;
 
 /**
- * Reads a container format from a file's handle, which it closes
+ * Reads an image's header from an open file, which it closes when done
  *
  * @internal
  */
 abstract class Reader
 {
 	/**
-	 * The color signal libheif gives a file without one
+	 * The CICP code points libheif reports for a file without any
 	 */
 	public const array UNSPECIFIED = [2, 2, 2, 1];
 
@@ -40,8 +40,8 @@ abstract class Reader
 	}
 
 	/**
-	 * The color signal: primaries, transfer,
-	 * matrix and full range (H.273)
+	 * The CICP code points (H.273): primaries,
+	 * transfer, matrix and full range flag
 	 *
 	 * @return array{int, int, int, int}
 	 */
@@ -95,7 +95,7 @@ abstract class Reader
 			return null;
 		}
 
-		// a directory opens, but can't be read
+		// silenced, as a directory opens but can't be read
 		$format = Format::detect((string)@fread($handle, 64));
 
 		if ($format === null) {
@@ -115,7 +115,7 @@ abstract class Reader
 	{
 		$length = Bytes::int(substr($data, 0, 4));
 
-		// the header and tag count, and its signature
+		// at least the 128-byte header and tag count, with the `acsp` signature
 		if (
 			$length < 132 ||
 			$length > strlen($data) ||

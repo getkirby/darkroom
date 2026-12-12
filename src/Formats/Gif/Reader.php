@@ -19,8 +19,8 @@ final class Reader extends Base
 	public const array SIGNATURES = ['GIF87a', 'GIF89a'];
 
 	/**
-	 * Start and head of each part by its introducer: `GIF` header,
-	 * `,` image, `!` extension with its label, `;` trailer
+	 * Start and head of each block, keyed by its introducer: `GIF` header,
+	 * `,` image, `!` with its label for an extension, `;` trailer
 	 *
 	 * @param resource $handle
 	 * @return Generator<string, array{int, string}>
@@ -47,8 +47,8 @@ final class Reader extends Base
 			$kind  = (string)fread($handle, 1);
 			$head  = '';
 
-			// an image's descriptor,
-			// then its color table and code size
+			// an image's head is its descriptor; skips
+			// its color table and LZW code size
 			if ($kind === ',') {
 				$head  = (string)fread($handle, 9);
 				$table = self::table(ord($head[8] ?? "\0"));
@@ -59,8 +59,8 @@ final class Reader extends Base
 				break;
 			}
 
-			// sub-blocks, each read with the next one's length;
-			// an extension's first is its head
+			// sub-blocks follow, each read with the next one's length;
+			// an extension's first sub-block is its head
 			$length = Bytes::int((string)fread($handle, 1));
 
 			if ($kind !== ',' && $length > 0) {
@@ -69,7 +69,7 @@ final class Reader extends Base
 				$length = ord($block[$length] ?? "\0");
 			}
 
-			// on from here, as a copy may move the handle
+			// resumes from here, as the caller may move the handle while copying
 			$position = (int)ftell($handle);
 
 			yield $kind => [$start, $head];
@@ -86,8 +86,8 @@ final class Reader extends Base
 	}
 
 	/**
-	 * The logical screen,
-	 * which some decoders crop to the first image
+	 * The logical screen, relative to the first image, which some
+	 * decoders crop away; `null` if both are the same
 	 */
 	public function canvas(): Rect|null
 	{
@@ -150,7 +150,7 @@ final class Reader extends Base
 	}
 
 	/**
-	 * Two or more images
+	 * Whether it has two or more images
 	 */
 	public function isAnimated(): bool
 	{

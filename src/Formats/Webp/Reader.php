@@ -34,9 +34,6 @@ final class Reader extends Base
 		return substr($head, 12);
 	}
 
-	/**
-	 * The `EXIF` chunk
-	 */
 	public function exif(): string
 	{
 		$chunk  = $this->chunk();
@@ -60,9 +57,6 @@ final class Reader extends Base
 		return new Header($size, $orientation);
 	}
 
-	/**
-	 * The `ICCP` chunk
-	 */
 	public function icc(): string
 	{
 		$chunk   = $this->chunk();
@@ -72,7 +66,7 @@ final class Reader extends Base
 	}
 
 	/**
-	 * An extended file with the animation flag
+	 * Whether it is an extended file with the animation flag
 	 */
 	public function isAnimated(): bool
 	{
@@ -82,8 +76,8 @@ final class Reader extends Base
 	}
 
 	/**
-	 * Data length of the chunk, with the handle at
-	 * its data; libwebp needs the flag for it
+	 * Data length of the chunk, leaving the handle at its data;
+	 * 0 unless `VP8X` flags the chunk, as libwebp ignores it then
 	 *
 	 * @param key-of<Vp8x::FLAGS> $type
 	 */
@@ -93,7 +87,7 @@ final class Reader extends Base
 			return 0;
 		}
 
-		// on after `VP8X`, where `chunk()` leaves the handle
+		// walks on after `VP8X`, where `chunk()` left the handle
 		$chunks = Layout::Riff->walk($this->handle);
 		return Layout::find($chunks, $type);
 	}

@@ -68,16 +68,16 @@ enum Meta: string
 	}
 
 	/**
-	 * The EXIF tags, which are unique across IFDs
+	 * The EXIF tag numbers, which no two IFDs share
 	 *
 	 * @return list<int>
 	 */
 	public function tags(): array
 	{
 		return match ($this) {
-			// make and model; exposure, aperture, ISO, exposure program and bias,
-			// largest aperture, metering, flash, focal length, exposure mode,
-			// white balance, 35 mm focal length, lens range, make and model
+			// camera make and model; exposure, aperture, ISO, exposure program and
+			// bias, largest aperture, metering, flash, focal length, exposure mode,
+			// white balance, 35 mm focal length; lens specification, make and model
 			self::Camera => [
 				0x010F, 0x0110, 0x829A, 0x829D, 0x8827, 0x8822, 0x9204, 0x9205, 0x9207,
 				0x9209, 0x920A, 0xA402, 0xA403, 0xA405, 0xA432, 0xA433, 0xA434

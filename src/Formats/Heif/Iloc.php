@@ -35,7 +35,7 @@ final readonly class Iloc
 		$this->length = $sizes >> 8 & 15;
 		$this->base   = $sizes >> 4 & 15;
 
-		// indexes and methods from version 1, 32-bit IDs from 2
+		// version 1 adds extent indexes and construction methods, version 2 32-bit IDs
 		$this->index  = $iloc->version > 0 ? $sizes & 15 : 0;
 		$this->method = $iloc->version > 0 ? 2 : 0;
 		$this->id     = $iloc->width(2);
@@ -92,7 +92,7 @@ final readonly class Iloc
 		) {
 			[$item, $stored, , $start, $count] = $this->entry($cursor);
 
-			// in the file or in the `idat` box
+			// construction method 0 points into the file, 1 into the `idat` box
 			$origin = match ($stored) {
 				0       => 0,
 				1       => $this->idat,
@@ -104,7 +104,8 @@ final readonly class Iloc
 				continue;
 			}
 
-			// no more than the data holds, one without fields
+			// at most as many extents as the data holds; without
+			// offset and length fields, one covers the whole item
 			$count = match ($fields) {
 				0       => min($count, 1),
 				default => min($count, intdiv($cursor->left(), $fields))
@@ -123,7 +124,7 @@ final readonly class Iloc
 				$from = $origin + $start + $cursor->int($this->offset);
 				$size = $cursor->int($this->length);
 
-				// before the start of the file or overflowed
+				// an offset before the start of the file, or one that overflowed
 				if ($from < 0 || is_int($from) === false) {
 					$valid = false;
 				} else {
@@ -139,9 +140,6 @@ final readonly class Iloc
 		return $extents;
 	}
 
-	/**
-	 * `iloc` box of the `meta` box
-	 */
 	public static function from(Meta $meta): static
 	{
 		$box = $meta->box('iloc');

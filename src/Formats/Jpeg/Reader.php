@@ -109,7 +109,7 @@ final class Reader extends Base
 				continue;
 			}
 
-			// the sequence number, from 1
+			// the segment's sequence number, counted from 1
 			$number = ord($head[12] ?? "\0");
 			$total += $length - 14;
 
@@ -128,8 +128,8 @@ final class Reader extends Base
 	}
 
 	/**
-	 * Marker and data length of each segment before
-	 * the scan, past stray bytes, as decoders read on
+	 * Marker and data length of each segment before the scan,
+	 * skipping stray bytes between segments as decoders do
 	 *
 	 * @return Generator<int, int>
 	 */
@@ -149,7 +149,7 @@ final class Reader extends Base
 			$head  = (string)fread($this->handle, 4);
 			$next += 4;
 
-			// past fill and stray bytes
+			// skips fill and stray bytes
 			while (
 				strlen($head) === 4 &&
 				($head[0] !== "\xFF" || $head[1] === "\xFF" || $head[1] === "\0") &&
@@ -162,7 +162,7 @@ final class Reader extends Base
 			$marker = ord($head[1] ?? "\0");
 			$length = Bytes::int(substr($head, 2)) - 2;
 
-			// none, start of scan, end of image
+			// stops without a marker, at the start of scan or at the end of image
 			if (
 				strlen($head) < 4 ||
 				in_array($marker, [0x00, 0xFF, 0xDA, 0xD9], true) === true ||

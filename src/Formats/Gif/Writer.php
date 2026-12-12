@@ -38,7 +38,7 @@ final class Writer extends Base
 		$from   = null;
 		$blocks = Reader::blocks($handle);
 
-		// each part kept up to the start of the next
+		// copies each kept block up to the start of the next
 		foreach ($blocks as $kind => [$start, $head]) {
 			if ($from !== null) {
 				$splice->copy($from, $start);

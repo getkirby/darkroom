@@ -44,7 +44,7 @@ final class Writer extends Base
 		$length = Bytes::int(substr($head, 4, 4), little: true) - 4;
 		$first  = substr($head, 12);
 
-		// the flags of the old meta off, those of the new on
+		// clears the flags of the dropped meta and sets those of the new
 		$clear  = Vp8x::FLAGS['EXIF'] | Vp8x::FLAGS['XMP '];
 		$clear |= $own === true ? 0 : Vp8x::FLAGS['ICCP'];
 		$set    = $exif === '' ? 0 : Vp8x::FLAGS['EXIF'];

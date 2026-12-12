@@ -19,7 +19,7 @@ final class Writer extends Base
 	public const bool ORIENTS = true;
 
 	/**
-	 * `ICC_PROFILE` APP2 segments of the profile
+	 * The profile split into `ICC_PROFILE` APP2 segments
 	 */
 	protected static function profile(string $profile): string
 	{
@@ -27,7 +27,7 @@ final class Writer extends Base
 			return '';
 		}
 
-		// room after the marker, the sequence number and count
+		// leaves room for the `ICC_PROFILE` signature, sequence number and count
 		$parts    = str_split($profile, self::DATA - 14);
 		$count    = chr(count($parts));
 		$segments = '';
@@ -49,12 +49,14 @@ final class Writer extends Base
 	protected static function scan($handle, $out): void
 	{
 		while (($block = (string)fread($handle, 8192)) !== '') {
-			// the byte after a last 0xFF may be in the next block
+			// reads on past a trailing 0xFF, as the next
+			// byte decides whether it starts a marker
 			while (str_ends_with($block, "\xFF") === true && ($byte = (string)fread($handle, 1)) !== '') {
 				$block .= $byte;
 			}
 
-			// a marker: not a stuffed zero, a restart marker or a fill byte
+			// 0xFF starts a marker unless a stuffed zero,
+			// a restart marker or a fill byte follows
 			$found = preg_match('/\xFF[^\x00\xD0-\xD7\xFF]/', $block, $match, PREG_OFFSET_CAPTURE);
 			$end   = $found === 1 ? $match[0][1] : strlen($block);
 
@@ -62,7 +64,7 @@ final class Writer extends Base
 				fwrite($out, substr($block, 0, $end));
 			}
 
-			// back to the marker
+			// rewinds to the marker for the caller
 			if ($found === 1) {
 				fseek($handle, $end - strlen($block), SEEK_CUR);
 				return;
@@ -71,7 +73,7 @@ final class Writer extends Base
 	}
 
 	/**
-	 * The segment with its marker and length, which counts itself
+	 * The segment with its marker and length, which counts its own two bytes
 	 */
 	protected static function segment(int $marker, string $data): string
 	{
@@ -83,8 +85,8 @@ final class Writer extends Base
 	}
 
 	/**
-	 * Keeps JFIF without its thumbnail, the color profile
-	 * and Adobe's color transform; the meta after JFIF
+	 * Keeps JFIF without its thumbnail, the color profile and
+	 * Adobe's color transform, and writes the meta after JFIF
 	 *
 	 * @param resource $handle
 	 * @param resource $out
@@ -104,10 +106,10 @@ final class Writer extends Base
 		fwrite($out, Reader::SIGNATURE);
 
 		while (true) {
-			// the entropy-coded data after a start of scan, else stray bytes
+			// copies the entropy-coded data after a start of scan, else skips stray bytes
 			self::scan($handle, $scan === true ? $out : null);
 
-			// the end of the file as end of image;
+			// the end of the file counts as end of image;
 			// the length counts its own two bytes
 			$head   = (string)fread($handle, 4);
 			$marker = ord($head[1] ?? "\xD9");
@@ -125,7 +127,7 @@ final class Writer extends Base
 			$data = Bytes::bytes($handle, $length);
 			$scan = $marker === 0xDA;
 
-			// no other application segments
+			// drops other application segments and comments
 			$keep = match ($marker) {
 				0xE0    => str_starts_with($data, "JFIF\0"),
 				0xE2    => $own === true && str_starts_with($data, Reader::ICC),
@@ -138,7 +140,7 @@ final class Writer extends Base
 				continue;
 			}
 
-			// JFIF with a 0 × 0 thumbnail, the meta after it
+			// JFIF gets a 0 × 0 thumbnail; the meta goes before the next segment
 			if ($marker === 0xE0) {
 				$data = substr($data, 0, 12) . "\0\0";
 			} else {

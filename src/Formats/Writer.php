@@ -64,8 +64,8 @@ abstract class Writer
 	}
 
 	/**
-	 * Copies the image without meta, but with the EXIF data,
-	 * and with the profile or else the image's own
+	 * Copies the image without its meta, adding the EXIF data and
+	 * the profile, or keeping its own profile if `$icc` is `null`
 	 *
 	 * @param resource $handle
 	 * @param resource $out

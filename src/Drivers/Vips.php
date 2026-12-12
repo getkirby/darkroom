@@ -54,23 +54,23 @@ final class Vips extends Driver
 		/** @var list<int> $delays */
 		$delays = $image->get('delay');
 
-		// a loader of animations knows the delays of all frames
+		// a loader that reads animations gives a delay for every frame
 		return count($delays) === 2;
 	}
 
 	/**
-	 * For every thumb, as other instances share libvips' settings
+	 * Runs for every thumb, as all instances share libvips' global settings
 	 */
 	protected function configure(): void
 	{
-		// a cache would serve a replaced source from memory
+		// no operation cache, as it would serve a replaced source from memory
 		Config::cacheSetMax(0);
 
 		$threads = $this->threads();
 		Config::concurrencySet($threads);
 
-		// libvips' error buffer keeps what earlier calls left,
-		// even successful ones, for the next exception's message
+		// libvips' error buffer keeps what earlier calls left, even
+		// successful ones, which would end up in the next exception
 		FFI::vips()->vips_error_clear();
 	}
 
@@ -84,8 +84,8 @@ final class Vips extends Driver
 			return false;
 		}
 
-		// libvips blacks out what the decoder fails on,
-		// at times without an error
+		// libvips returns black where the decoder
+		// fails, at times without an error
 		return $average > 0;
 	}
 
@@ -129,7 +129,7 @@ final class Vips extends Driver
 	}
 
 	/**
-	 * Crops, orients and filters each frame of the stack
+	 * Crops, orients and filters each frame, which libvips loads stacked
 	 */
 	protected function frames(Image $image, Plan $plan): Image
 	{
@@ -138,7 +138,7 @@ final class Vips extends Driver
 		$region      = $plan->region($scale, $orientation);
 		$frames      = [];
 
-		// frames are stacked, each as high as the scale
+		// the frames are stacked top to bottom, each `$scale->height` high
 		for (
 			$top = 0;
 			$top < $image->height;
@@ -165,8 +165,8 @@ final class Vips extends Driver
 		$gray   = $image->recomb($matrix);
 		$gray   = $gray->cast($image->format);
 
-		// recomb keeps the sRGB tag,
-		// with which sharpening makes three bands
+		// retagged, as recomb keeps the sRGB tag,
+		// with which sharpening would make three bands
 		return $gray->copy([
 			'interpretation' => $image->format === 'ushort' ? 'grey16' : 'b-w'
 		]);
@@ -185,8 +185,8 @@ final class Vips extends Driver
 	}
 
 	/**
-	 * CMYK as sRGB from the inks alone, as the other drivers
-	 * read it without a profile, where libvips assumes a press
+	 * CMYK without a profile as sRGB from the inks alone, as the
+	 * other drivers read it, where libvips would assume a press profile
 	 */
 	protected static function inks(Image $image): Image
 	{
@@ -197,7 +197,7 @@ final class Vips extends Driver
 		$white = $black->invert();
 		$rgb   = $light->multiply($white);
 
-		// rounded back into the image's format
+		// scaled back to the image's range, rounding before the cast
 		$rgb = $rgb->linear(1 / $max, 0.5);
 		$rgb = $rgb->cast($image->format);
 
@@ -255,7 +255,7 @@ final class Vips extends Driver
 			return $image->thumbnail_image($scale->width, $options);
 		}
 
-		// only then, as loaders without frames take no `n`
+		// only for several frames, as loaders without frames take no `n`
 		if ($pages > 1) {
 			$file .= '[n=-1]';
 		}
@@ -265,13 +265,13 @@ final class Vips extends Driver
 
 	/**
 	 * @return list<string>
-	 * @throws VipsException If there is none
+	 * @throws VipsException If no saver writes the suffix
 	 */
 	protected function options(string $suffix): array
 	{
 		/** @var list<string> */
 		return $this->cache($suffix, static function () use ($suffix): array {
-			// a miss isn't an error to report later
+			// a missing saver isn't an error for later messages
 			FFI::vips()->vips_error_freeze();
 
 			/** @var string|null $saver */
@@ -301,8 +301,8 @@ final class Vips extends Driver
 
 		$turns = $orientation->turns();
 
-		// turns and flips read out of order, which a
-		// source loaded line by line can't serve
+		// into memory, as turns and flips read out of order,
+		// which a source loaded line by line can't serve
 		$image = $image->copyMemory();
 
 		if ($turns > 0) {
@@ -327,7 +327,7 @@ final class Vips extends Driver
 	}
 
 	/**
-	 * The frames to load
+	 * The number of frames to load
 	 *
 	 * @throws LimitException If they exceed the limit
 	 */
@@ -370,7 +370,7 @@ final class Vips extends Driver
 				}
 			);
 		} catch (VipsException) {
-			// a file libvips can't read tells nothing about its format
+			// not cached, as a file libvips can't read tells nothing about its format
 			return false;
 		}
 	}
@@ -398,8 +398,8 @@ final class Vips extends Driver
 
 	protected function reads(Source $source): bool
 	{
-		// libvips' HEIF loader doesn't know AVIF sequences,
-		// ImageMagick's may
+		// libvips' HEIF loader doesn't read AVIF
+		// sequences, which ImageMagick's may
 		if (
 			$source->format() === Format::Avif &&
 			Image::findLoad($source->file) === null
@@ -436,8 +436,8 @@ final class Vips extends Driver
 		Plan $plan,
 		string $file
 	): void {
-		// the pixels are oriented; HEIF savers would
-		// write the source's orientation regardless
+		// the pixels are already oriented, and HEIF
+		// savers would write the orientation regardless
 		if ($image->typeOf('orientation') !== 0) {
 			$image->remove('orientation');
 		}
@@ -445,9 +445,9 @@ final class Vips extends Driver
 		$target            = Target::newToFile($file);
 		[$quality, $whole] = Quality::for($plan->format, $plan->quality);
 
-		// savers without alpha flatten onto the background; chroma whole or at half
-		// resolution both ways (4:2:0), which libvips would write whole from quality
-		// 90 on; JPEG's Huffman tables fitted to the image
+		// savers without alpha flatten onto the white background; chroma is
+		// whole or at half resolution both ways (4:2:0), as libvips would write
+		// it whole from quality 90 on; JPEG's Huffman tables fit the image
 		$this->write($image, $target, $plan->format, [
 			'Q'               => $quality,
 			'background'      => [$image->format === 'ushort' ? 65535 : 255],
@@ -465,7 +465,7 @@ final class Vips extends Driver
 
 		$bands = $image->hasAlpha() === true ? $image->bands - 1 : $image->bands;
 
-		// the offset rounds, as casting truncates
+		// an offset of 0.5 rounds, as the cast truncates
 		$mask  = Image::newFromArray($kernel, 1.0, 0.5);
 		$color = $image->extract_band(0, ['n' => $bands]);
 		$sharp = $color->conv($mask, ['precision' => 'float']);
@@ -487,8 +487,8 @@ final class Vips extends Driver
 		}
 
 		return $this->cache('threads', static function (): int {
-			// php-vips declares no getter,
-			// so it is found in the loaded libvips
+			// php-vips declares no getter, so this
+			// binds the one in the loaded libvips
 			$vips = \FFI::cdef('int vips_concurrency_get(void);');
 
 			/** @var int $threads */
@@ -516,7 +516,7 @@ final class Vips extends Driver
 		$suffix = '.' . $format->extension();
 		$known  = $this->options($suffix);
 
-		// `keep` passes unchecked,
+		// `keep` passes even where a saver lacks it,
 		// so a saver that can't strip meta fails
 		$options = [
 			...array_intersect_key($options, array_flip($known)),

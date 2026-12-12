@@ -40,8 +40,8 @@ final class Source
 	}
 
 	/**
-	 * The color signal:
-	 * primaries, transfer, matrix and full range (H.273)
+	 * The CICP code points (H.273): primaries,
+	 * transfer, matrix and full range flag
 	 *
 	 * @internal
 	 * @return array{int, int, int, int}
@@ -88,7 +88,7 @@ final class Source
 		if ($reader !== null) {
 			$header = $reader->header();
 
-			// through the same handle, as a plan needs both
+			// read through the same open file, as every plan needs both
 			$this->cicp ??= $reader->cicp();
 
 			return $this->header = new Header(
@@ -98,8 +98,8 @@ final class Source
 			);
 		}
 
-		// PHP knows the size of more images, such as BMP or TIFF;
-		// a format with a reader failed its stricter signature check
+		// PHP reads the size of more formats, such as BMP or TIFF; a format
+		// with a reader only gets here by failing the reader's stricter check
 		$size = $this->file === '' ? false : @getimagesize($this->file);
 
 		if (
@@ -128,7 +128,7 @@ final class Source
 	{
 		$transfer = $this->cicp()[1];
 
-		// PQ or HLG (H.273)
+		// the PQ or HLG transfer (H.273)
 		return $transfer === 16 || $transfer === 18;
 	}
 

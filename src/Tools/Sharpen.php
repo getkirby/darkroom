@@ -5,8 +5,8 @@ declare(strict_types = 1);
 namespace Darkroom\Tools;
 
 /**
- * A gaussian sharpen with a sigma of the amount
- * in hundredths, as a 3×3 kernel
+ * A 3×3 Gaussian sharpen kernel,
+ * its sigma the amount in hundredths
  *
  * @internal
  */

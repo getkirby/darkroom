@@ -17,7 +17,7 @@ abstract class Driver
 	protected const array LUMA = [0.299, 0.587, 0.114];
 
 	/**
-	 * White images of the formats whose decoders libheif loads as plugins
+	 * White images to probe the formats whose decoders libheif loads as plugins
 	 */
 	protected const array SAMPLES = [
 		'Avif' => <<<'BASE64'
@@ -55,7 +55,7 @@ abstract class Driver
 	 */
 	protected function animated(Plan $plan): bool
 	{
-		// the source first, as probing the library costs more
+		// checks the source first, as probing the library costs more
 		return
 			$plan->source->isAnimated() === true &&
 			$this->canAnimate($plan->format) === true;
@@ -104,7 +104,7 @@ abstract class Driver
 			return $decodes;
 		}
 
-		// no library maps PQ or HLG to sRGB
+		// no library tone maps HDR (PQ or HLG) to sRGB
 		return $input->isHdr() === false && $this->reads($input);
 	}
 
@@ -126,8 +126,8 @@ abstract class Driver
 	abstract protected function encodes(Format $format): bool;
 
 	/**
-	 * A color profile for the thumb, where the
-	 * library writes none; none to keep the thumb
+	 * A color profile to embed where the library
+	 * wrote none; `null` leaves the thumb as it is
 	 */
 	public function icc(Plan $plan): string|null
 	{
@@ -148,8 +148,7 @@ abstract class Driver
 	abstract public function isAvailable(): bool;
 
 	/**
-	 * What the decoded pixels still need: the source's
-	 * orientation unless the library applies it while loading
+	 * The orientation still to apply after decoding
 	 */
 	protected function orientation(Plan $plan): Orientation
 	{
@@ -171,7 +170,7 @@ abstract class Driver
 	abstract public function process(Plan $plan, string $file): void;
 
 	/**
-	 * Whether the driver reads a source of a format it decodes
+	 * Whether the driver reads this source of a format it decodes
 	 */
 	protected function reads(Source $source): bool
 	{

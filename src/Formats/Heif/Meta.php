@@ -45,7 +45,7 @@ final readonly class Meta
 	}
 
 	/**
-	 * Type and data length of each box in the box, after `$skip` bytes
+	 * Type and data length of each box inside the box, `$skip` bytes into its data
 	 *
 	 * @return Generator<string, int>
 	 */

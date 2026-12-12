@@ -7,7 +7,7 @@ namespace Darkroom\Tools;
 use Darkroom\Format;
 
 /**
- * Quality as a SSIMULACRA2 score
+ * Maps a SSIMULACRA2 score to each encoder's quality
  *
  * @internal
  */
@@ -26,8 +26,8 @@ final class Quality
 	];
 
 	/**
-	 * libgd's AVIF, which maps quality to quantizers
-	 * itself and keeps chroma whole from quality 90 on
+	 * The scale for libgd's AVIF, which maps quality to
+	 * quantizers itself and keeps chroma whole from quality 90 on
 	 */
 	protected const array LIBGD = [9, 11, 13, 15, 17, 19, 21, 24, 27, 30, 34, 38, 42, 47, 52, 58, 69, 82, 89, 98, 100];
 
@@ -72,7 +72,7 @@ final class Quality
 	}
 
 	/**
-	 * The quality at a score, between the two nearest
+	 * The quality at a score, interpolated between the two nearest steps
 	 *
 	 * @param array<int, int> $scale
 	 */

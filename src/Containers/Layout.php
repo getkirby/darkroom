@@ -21,7 +21,7 @@ enum Layout
 	case Riff;
 
 	/**
-	 * The chunk with its header and what follows its data
+	 * The chunk with its header, and its checksum or padding
 	 */
 	public function chunk(string $type, string $data): string
 	{
@@ -49,8 +49,8 @@ enum Layout
 	}
 
 	/**
-	 * Type, start and end of each chunk, from its header
-	 * to the end of what follows its data, of all of them
+	 * Type, start and end of every chunk, from its header to the end
+	 * of its checksum or padding, without `walk()`'s cap on their number
 	 *
 	 * @param resource $handle
 	 * @return Generator<string, array{int, int}>
@@ -70,7 +70,7 @@ enum Layout
 	}
 
 	/**
-	 * The bytes after a chunk's data
+	 * The length of the checksum or padding after a chunk's data
 	 */
 	public function tail(int $length): int
 	{
@@ -109,8 +109,8 @@ enum Layout
 			$fields = unpack($riff === true ? 'V' : 'N', $head, $riff === true ? 4 : 0);
 			$size   = $fields[1];
 
-			// a box's size counts its header;
-			// 0 runs to the end, 1 is followed by a 64-bit size
+			// a box's size counts its header; a size of 0
+			// runs to the end, 1 means a 64-bit size follows
 			if ($box === true) {
 				$size = match ($size) {
 					0       => $end - $position - 8,
@@ -121,17 +121,17 @@ enum Layout
 
 			$start = (int)ftell($handle);
 
-			// beyond the enclosing box, or too large for an integer
+			// stops at a size past the end, or one that overflowed
 			if ($size < 0 || $size > $end - $start) {
 				return;
 			}
 
-			// as `tail()`, in the hot loop of every reader
+			// inlines `tail()`, as every reader runs this loop
 			$position = $start + $size + ($riff === true ? $size % 2 : $tail);
 
 			yield substr($head, $riff === true ? 0 : 4, 4) => $size;
 
-			// nothing fits after it, as after a box that runs to the end
+			// stops where no further header fits, as after a box that runs to the end
 			if ($end - $position < 8) {
 				return;
 			}

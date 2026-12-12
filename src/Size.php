@@ -17,7 +17,7 @@ final readonly class Size
 	 */
 	public function crop(Size $ratio): static
 	{
-		// multiplied before dividing, to stay exact
+		// compares cross products, as dividing would round
 		return match ($ratio->width * $this->height <=> $ratio->height * $this->width) {
 			1 => new static(
 				$this->width,
@@ -45,8 +45,8 @@ final readonly class Size
 			return new static($width, $height);
 		}
 
-		// either side may set the other: the larger size in the box
-		// wins, so that a fitted size fits into itself unchanged
+		// computes the size from each side and takes the larger one that
+		// fits, so that fitting a fitted size again changes nothing
 		$wide = new static(
 			$width,
 			max(1, (int)round($this->height * $width / $this->width))
