@@ -24,8 +24,9 @@ class WriterTest extends JxlTestCase
 		$first      = self::jxlp(0, substr($codestream, 0, 10));
 		$last       = self::jxlp(0x80000001, substr($codestream, 10));
 		$index      = self::box('jxli', 'index');
-		$data       = self::container($level, $exif, $xmp, $first, $c2pa, $brotli, $jpeg, $last, $index);
-		$expected   = self::container($level, $first, $last, $index);
+		$gainmap    = self::box('jhgm', 'gain map');
+		$data       = self::container($level, $exif, $xmp, $first, $c2pa, $brotli, $jpeg, $last, $index, $gainmap);
+		$expected   = self::container($level, $first, $last, $index, $gainmap);
 
 		$stripped = self::strip($data);
 
