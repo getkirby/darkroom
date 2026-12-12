@@ -560,8 +560,8 @@ final class Imagick extends Driver
 
 		if ($frame->getImageAlphaChannel() === true) {
 			$mask = clone $frame;
-			$mask->separateImageChannel(Image::CHANNEL_ALPHA);
-			$frame->setImageAlphaChannel(Image::ALPHACHANNEL_OFF);
+			$mask->setImageAlphaChannel(Image::ALPHACHANNEL_EXTRACT);
+			$frame->setImageAlphaChannel(Image::ALPHACHANNEL_OPAQUE);
 		}
 
 		$frame->clutImage($tables['light'], $channels);
