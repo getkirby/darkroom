@@ -130,6 +130,30 @@ final readonly class Options extends Defaults
 		return $position;
 	}
 
+	/**
+	 * The same options in another format
+	 */
+	public function to(Format $format): static
+	{
+		if ($this->format === $format) {
+			return $this;
+		}
+
+		return new static(
+			width:     $this->width,
+			height:    $this->height,
+			crop:      $this->crop,
+			blur:      $this->blur,
+			grayscale: $this->grayscale,
+			sharpen:   $this->sharpen,
+			quality:   $this->quality,
+			format:    $format,
+			interlace: $this->interlace,
+			strip:     $this->strip,
+			other:     $this->other
+		);
+	}
+
 	public function toArray(): array
 	{
 		$array = [

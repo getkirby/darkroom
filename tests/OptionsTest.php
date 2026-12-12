@@ -350,6 +350,26 @@ class OptionsTest extends TestCase
 		$this->assertSame(['crop' => $part], $options->toArray());
 	}
 
+	public function testTo(): void
+	{
+		$options = Options::from([
+			'width'  => 300,
+			'crop'   => 'top',
+			'format' => 'jpg',
+			'strip'  => ['location'],
+			'custom' => 'value'
+		]);
+
+		$webp = $options->to(Format::Webp);
+
+		$this->assertSame($options, $options->to(Format::Jpeg));
+		$this->assertSame(Format::Jpeg, $options->format);
+		$this->assertSame(
+			[...$options->toArray(), 'format' => 'webp'],
+			$webp->toArray()
+		);
+	}
+
 	public function testToArray(): void
 	{
 		$options = new Options(

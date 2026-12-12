@@ -240,9 +240,8 @@ final class Darkroom
 
 		$options = Options::from($options);
 		$format  = $this->format($source, $options->format ?? $this->defaults->format);
-		$options = Options::from([...$options->toArray(), 'format' => $format]);
 
-		return Plan::for($source, $options, $this->defaults);
+		return Plan::for($source, $options->to($format), $this->defaults);
 	}
 
 	/**
