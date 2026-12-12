@@ -35,6 +35,7 @@ final class PlanBench
 		$source = new Source($params['file']);
 		$source->size();
 		$source->orientation();
+		$source->isHdr();
 	}
 
 	public function benchResize(array $params): void

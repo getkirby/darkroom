@@ -48,7 +48,9 @@ final class Source
 	 */
 	public function cicp(): array
 	{
-		return $this->cicp ??= Reader::open($this->file)?->cicp() ?? Reader::UNSPECIFIED;
+		$this->header();
+
+		return $this->cicp ??= Reader::UNSPECIFIED;
 	}
 
 	/**
@@ -85,6 +87,9 @@ final class Source
 
 		if ($reader !== null) {
 			$header = $reader->header();
+
+			// through the same handle, as a plan needs both
+			$this->cicp ??= $reader->cicp();
 
 			return $this->header = new Header(
 				$header->size,

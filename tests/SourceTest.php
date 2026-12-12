@@ -92,6 +92,19 @@ class SourceTest extends TestCase
 		$this->assertTrue($source->isHdr());
 	}
 
+	public function testCicpReadsWithHeader(): void
+	{
+		$data   = file_get_contents(self::FIXTURES . '/heif/hdr.avif');
+		$file   = $this->file('image.avif', $data);
+		$source = new Source($file);
+		$size   = $source->size();
+
+		file_put_contents($file, 'replaced');
+
+		$this->assertEquals(new Size(30, 20), $size);
+		$this->assertSame([9, 16, 9, 1], $source->cicp());
+	}
+
 	public function testConstruct(): void
 	{
 		$file = $this->file('missing.jpg');
