@@ -303,7 +303,7 @@ final class Imagick extends Driver
 		}
 
 		// such as `ImageMagick 7.1.2-31 Q16-HDRI …`
-		$version = explode(' ', Image::getVersion()['versionString']);
+		$version = explode(' ', (string)Image::getVersion()['versionString']);
 
 		return [
 			'library' => 'ImageMagick',
@@ -477,7 +477,7 @@ final class Imagick extends Driver
 		}
 
 		foreach ($frame->getImageProperties('*', false) as $name) {
-			$frame->deleteImageProperty($name);
+			$frame->deleteImageProperty((string)$name);
 		}
 	}
 }
