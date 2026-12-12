@@ -205,44 +205,21 @@ class OptionsTest extends TestCase
 			'format mime'      => [['format' => 'image/png'], ['format' => Format::Png]],
 			'format case'      => [['format' => 'WEBP'], ['format' => Format::Webp]],
 
-			'unknown keys' => [
-				[
-					'filename'     => 'photo.jpg',
-					'scaleWidth'   => 0.5,
-					'scaleHeight'  => 0.5,
-					'sourceWidth'  => 1200,
-					'sourceHeight' => 800,
-					'threads'      => 4,
-					'width'        => 600,
-				],
-				[
-					'width' => 600,
-					'other' => [
-						'filename'     => 'photo.jpg',
-						'scaleWidth'   => 0.5,
-						'scaleHeight'  => 0.5,
-						'sourceWidth'  => 1200,
-						'sourceHeight' => 800,
-						'threads'      => 4,
-					]
-				]
-			],
 			'every key spelled out' => [
 				[
-					'blur'        => false,
-					'crop'        => false,
-					'format'      => null,
-					'grayscale'   => false,
-					'height'      => null,
-					'quality'     => 90,
-					'scaleHeight' => null,
-					'scaleWidth'  => null,
-					'sharpen'     => null,
-					'width'       => null,
+					'blur'      => false,
+					'crop'      => false,
+					'format'    => null,
+					'grayscale' => false,
+					'height'    => null,
+					'interlace' => null,
+					'quality'   => 90,
+					'sharpen'   => null,
+					'strip'     => null,
+					'width'     => null,
 				],
 				[
 					'quality' => 90,
-					'other'   => ['scaleHeight' => null, 'scaleWidth' => null]
 				]
 			],
 		];
@@ -308,6 +285,11 @@ class OptionsTest extends TestCase
 			'crop, no %'       => [['crop' => '70,30'], 'Invalid focus: 70,30'],
 			'crop, "0"'        => [['crop' => '0'], 'Invalid focus: 0'],
 			'crop, number'     => [['crop' => 5], 'Invalid crop: 5'],
+
+			'unknown'        => [['width' => 600, 'watermark' => 'logo.png'], 'Unknown option: watermark'],
+			'unknown, null'  => [['scaleWidth' => null], 'Unknown option: scaleWidth'],
+			'unknown, v5'    => [['filename' => 'photo.jpg', 'threads' => 4], 'Unknown option: filename, threads'],
+			'unknown, other' => [['other' => []], 'Unknown option: other'],
 			'crop, json'       => [
 				['crop' => '{"x":0.7,"y":0.3}'],
 				'Invalid focus: {"x":0.7,"y":0.3}'
@@ -362,8 +344,7 @@ class OptionsTest extends TestCase
 			quality:   80,
 			format:    Format::Jpeg,
 			interlace: false,
-			strip:     [Meta::Camera],
-			other:     ['watermark' => 'logo.png']
+			strip:     [Meta::Camera]
 		);
 
 		$array = $options->toArray();
@@ -380,7 +361,6 @@ class OptionsTest extends TestCase
 			'blur'      => 5,
 			'grayscale' => true,
 			'sharpen'   => 25,
-			'watermark' => 'logo.png',
 		], $array);
 
 		$this->assertSame((array)$options, (array)$back);

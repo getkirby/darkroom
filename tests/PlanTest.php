@@ -488,7 +488,6 @@ class PlanTest extends TestCase
 			'grayscale'   => [['grayscale' => true], false],
 			'quality'     => [['quality' => 85], false],
 			'interlace'   => [['interlace' => false], false],
-			'other'       => [['watermark' => 'logo.png'], false],
 		];
 	}
 

@@ -17,7 +17,6 @@ final readonly class Options extends Defaults
 	 * @param $sharpen Amount, 1–100
 	 * @param $quality SSIMULACRA2 score, 1–100
 	 * @param bool|list<Meta>|null $strip The EXIF categories the thumb strips; `true` all, `false` none
-	 * @param $other Keys it doesn't know, such as a plugin's
 	 */
 	public function __construct(
 		public int|null $width = null,
@@ -30,7 +29,6 @@ final readonly class Options extends Defaults
 		Format|null $format = null,
 		bool|null $interlace = null,
 		bool|array|null $strip = null,
-		public array $other = [],
 	) {
 		parent::__construct(
 			quality:   $quality,
@@ -52,7 +50,7 @@ final readonly class Options extends Defaults
 	/**
 	 * From an array, defaults or a plan's key, also as a string
 	 *
-	 * @throws InvalidArgumentException For an invalid option or key
+	 * @throws InvalidArgumentException For an unknown or invalid option, or an invalid key
 	 */
 	public static function from(Defaults|Key|array|string $options): static
 	{
@@ -79,7 +77,13 @@ final readonly class Options extends Defaults
 
 		unset($options['greyscale'], $options['bw']);
 
-		$other = array_diff_key($options, get_class_vars(self::class));
+		$unknown = array_diff_key($options, get_class_vars(self::class));
+
+		if ($unknown !== []) {
+			throw new InvalidArgumentException(
+				message: 'Unknown option: ' . implode(', ', array_keys($unknown))
+			);
+		}
 
 		return new static(
 			width:     static::number('width', $options['width'] ?? null),
@@ -91,8 +95,7 @@ final readonly class Options extends Defaults
 			quality:   $defaults->quality,
 			format:    $defaults->format,
 			interlace: $defaults->interlace,
-			strip:     $defaults->strip,
-			other:     $other
+			strip:     $defaults->strip
 		);
 	}
 
@@ -140,7 +143,6 @@ final readonly class Options extends Defaults
 			'blur'      => $this->blur,
 			'grayscale' => $this->grayscale === true ? true : null,
 			'sharpen'   => $this->sharpen,
-			...$this->other
 		];
 
 		return array_filter($array, fn ($value) => $value !== null);
