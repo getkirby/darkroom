@@ -470,4 +470,17 @@ class SourceTest extends TestCase
 			$this->assertEquals(new Size(0, 0), $source->size());
 		}
 	}
+
+	public function testTryFormat(): void
+	{
+		$jpeg = self::fixture('exif.jpg');
+		$bmp  = self::fixture('other/plain.bmp');
+
+		$this->assertSame(Format::Jpeg, $jpeg->tryFormat());
+		$this->assertNull($bmp->tryFormat());
+
+		foreach ($this->invalid() as $source) {
+			$this->assertNull($source->tryFormat());
+		}
+	}
 }

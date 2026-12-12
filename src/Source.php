@@ -72,7 +72,7 @@ final class Source
 	 */
 	public function format(): Format
 	{
-		return $this->header()->format ?? throw new UnsupportedException(
+		return $this->tryFormat() ?? throw new UnsupportedException(
 			message: 'Unsupported or unreadable image: ' . $this->file
 		);
 	}
@@ -180,5 +180,13 @@ final class Source
 	public function tiff(): string
 	{
 		return $this->tiff ??= Reader::open($this->file)?->exif() ?? '';
+	}
+
+	/**
+	 * Like `::format()`, but `null` if the file is no image or can't be read
+	 */
+	public function tryFormat(): Format|null
+	{
+		return $this->header()->format;
 	}
 }
