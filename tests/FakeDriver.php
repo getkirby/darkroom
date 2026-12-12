@@ -48,6 +48,7 @@ final class FakeDriver extends Driver
 			'refuse'    => [],
 			'threads'   => 1,
 			'throw'     => null,
+			'tones'     => false,
 			'write'     => Format::cases(),
 		];
 	}
@@ -103,5 +104,12 @@ final class FakeDriver extends Driver
 	public function settings(): array
 	{
 		return $this->settings;
+	}
+
+	protected function tones(): bool
+	{
+		$this->runs[] = 'tones';
+
+		return $this->settings['tones'];
 	}
 }

@@ -111,11 +111,22 @@ class DriverTest extends TestCase
 	public function testCanReadSourceHdr(): void
 	{
 		$driver = new FakeDriver();
+		$tones  = new FakeDriver(['tones' => true]);
 		$source = new Source(__DIR__ . '/fixtures/heif/hdr.avif');
+		$plain  = new Source(__DIR__ . '/fixtures/heif/plain.avif');
 
-		$read = $driver->canRead($source);
+		$refused = $driver->canRead($source);
+		$still   = $driver->canRead($plain);
+		$first   = $tones->canRead($source);
+		$second  = $tones->canRead($source);
 
-		$this->assertFalse($read);
+		$this->assertFalse($refused);
+		$this->assertTrue($still);
+		$this->assertTrue($first);
+		$this->assertTrue($second);
+
+		// asks once
+		$this->assertSame(['tones'], array_values(array_intersect($tones->runs, ['tones'])));
 	}
 
 	public function testConstruct(): void

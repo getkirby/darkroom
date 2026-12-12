@@ -147,6 +147,15 @@ class GdTest extends DriverTestCase
 		$this->assertTrue($this->driver->canRead($still));
 	}
 
+	public function testCanReadSourceHdr(): void
+	{
+		$pq  = new Source(static::FIXTURES . '/png/pq.png');
+		$hlg = new Source(static::FIXTURES . '/png/hlg.png');
+
+		$this->assertFalse($this->driver->canRead($pq));
+		$this->assertFalse($this->driver->canRead($hlg));
+	}
+
 	#[DataProvider('canReadProvider')]
 	public function testCanWrite(Format $format, bool $expected): void
 	{

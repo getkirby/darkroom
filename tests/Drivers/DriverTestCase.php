@@ -798,6 +798,81 @@ abstract class DriverTestCase extends TestCase
 		$this->assertEquals($plan->size(), $output->size());
 	}
 
+	/**
+	 * PQ gray at 0, 100, 203, 500, 1000 and 4000 cd/m² with a peak of 1000 cd/m²;
+	 * HLG gray at 0.5, 0.75 and 1, an orange, and the orange half transparent
+	 */
+	public static function processHdrProvider(): array
+	{
+		$pq = [
+			[0, 0, 0, 0],
+			[136, 136, 136, 0],
+			[188, 188, 188, 0],
+			[232, 232, 232, 0],
+			[255, 255, 255, 0],
+			[255, 255, 255, 0],
+		];
+
+		$hlg = [
+			[99, 99, 99, 0],
+			[188, 188, 188, 0],
+			[255, 255, 255, 0],
+			[255, 38, 8, 0],
+			[255, 38, 8, 63],
+		];
+
+		return [
+			'pq'  => ['png/pq.png', $pq],
+			'hlg' => ['png/hlg.png', $hlg],
+		];
+	}
+
+	#[DataProvider('processHdrProvider')]
+	public function testProcessHdr(string $fixture, array $colors): void
+	{
+		$file  = $this->file('thumb.png');
+		$width = 12 * count($colors);
+
+		$this->process($fixture, $file, ['width' => $width]);
+
+		$image  = $this->image($file);
+		$actual = [];
+
+		foreach (array_keys($colors) as $patch) {
+			$color    = imagecolorat($image, 12 * $patch + 6, 6);
+			$actual[] = [...static::rgb($color), $color >> 24 & 0x7F];
+		}
+
+		// as browsers and macOS show them on SDR screens
+		$this->assertEqualsWithDelta($colors, $actual, 2);
+	}
+
+	public static function processHdrFormatProvider(): array
+	{
+		return [
+			'jpeg' => ['jpg'],
+			'png'  => ['png'],
+			'webp' => ['webp'],
+			'avif' => ['avif'],
+			'heic' => ['heic'],
+		];
+	}
+
+	#[DataProvider('processHdrFormatProvider')]
+	public function testProcessHdrFormat(string $extension): void
+	{
+		$file = $this->file('thumb.' . $extension);
+		$p3   = file_get_contents(static::FIXTURES . '/p3.icc');
+
+		$this->process('png/hlg.png', $file, static::OPTIONS, ['strip' => false]);
+
+		$output = new Source($file);
+
+		// SDR, without the profile that came with the signal
+		$this->assertFalse($output->isHdr());
+		$this->assertNotSame($p3, $output->icc());
+	}
+
 	public static function processInterlaceProvider(): array
 	{
 		return [

@@ -104,8 +104,14 @@ abstract class Driver
 			return $decodes;
 		}
 
-		// no library tone maps HDR (PQ or HLG) to sRGB
-		return $input->isHdr() === false && $this->reads($input);
+		if (
+			$input->isHdr() === true &&
+			$this->cache('tone', $this->tones(...)) === false
+		) {
+			return false;
+		}
+
+		return $this->reads($input);
 	}
 
 	final public function canWrite(Format $format): bool
@@ -175,5 +181,13 @@ abstract class Driver
 	protected function reads(Source $source): bool
 	{
 		return true;
+	}
+
+	/**
+	 * Whether the driver tone-maps HDR (PQ or HLG) to sRGB
+	 */
+	protected function tones(): bool
+	{
+		return false;
 	}
 }

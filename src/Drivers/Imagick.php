@@ -13,6 +13,7 @@ use Darkroom\Plan;
 use Darkroom\Settings;
 use Darkroom\Size;
 use Darkroom\Source;
+use Darkroom\Tools\Hdr;
 use Darkroom\Tools\Quality;
 use Darkroom\Tools\Sharpen;
 use Imagick as Image;
@@ -276,6 +277,12 @@ final class Imagick extends Driver
 			static::cmyk($frame);
 		}
 
+		$hdr = Hdr::from($plan->source);
+
+		if ($hdr !== null) {
+			$this->tone($frame, $hdr);
+		}
+
 		static::orient($frame, $orientation);
 		static::filter($frame, $plan);
 		static::strip($frame);
@@ -283,16 +290,9 @@ final class Imagick extends Driver
 
 	protected static function gray(Image $frame): void
 	{
-		$luma = [...self::LUMA, 0.0, 0.0];
+		$matrix = static::rows(self::LUMA, self::LUMA, self::LUMA);
 
-		$frame->colorMatrixImage([
-			...$luma,
-			...$luma,
-			...$luma,
-			0.0, 0.0, 0.0, 1.0, 0.0,
-			0.0, 0.0, 0.0, 0.0, 1.0,
-		]);
-
+		$frame->colorMatrixImage($matrix);
 		$frame->transformImageColorspace(Image::COLORSPACE_GRAY);
 	}
 
@@ -458,6 +458,28 @@ final class Imagick extends Driver
 	}
 
 	/**
+	 * Three rows for red, green and blue as the matrix
+	 * of `colorMatrixImage()`, which keeps alpha
+	 *
+	 * @param array{float, float, float} ...$rows
+	 * @return list<float>
+	 */
+	protected static function rows(array ...$rows): array
+	{
+		$matrix = [];
+
+		foreach ($rows as $row) {
+			$matrix = [...$matrix, ...$row, 0.0, 0.0];
+		}
+
+		return [
+			...$matrix,
+			0.0, 0.0, 0.0, 1.0, 0.0,
+			0.0, 0.0, 0.0, 0.0, 1.0,
+		];
+	}
+
+	/**
 	 * sRGB-v2-micro of the Compact ICC Profiles (CC0)
 	 */
 	protected static function srgb(): string
@@ -479,5 +501,95 @@ final class Imagick extends Driver
 		foreach ($frame->getImageProperties('*', false) as $name) {
 			$frame->deleteImageProperty((string)$name);
 		}
+	}
+
+	/**
+	 * Hdr's tables as 16-bit lookup images
+	 *
+	 * @return array{light: Image, gain: Image}
+	 */
+	protected function tables(Hdr $hdr): array
+	{
+		return $this->cache(
+			'tables ' . $hdr->transfer . ' ' . (string)$hdr->peak,
+			static function () use ($hdr): array {
+				$tables = [];
+
+				foreach ($hdr->tables() as $name => $values) {
+					$steps = array_map(fn (float $value): int => (int)round(65535.0 * $value), $values);
+					$table = new Image();
+
+					// a 16-bit PGM
+					$table->readImageBlob('P5 ' . count($steps) . ' 1 65535 ' . pack('n*', ...$steps));
+
+					$tables[$name] = $table;
+				}
+
+				/** @var array{light: Image, gain: Image} */
+				return $tables;
+			}
+		);
+	}
+
+	/**
+	 * PQ or HLG as sRGB, without the profile that described the signal
+	 */
+	protected function tone(Image $frame, Hdr $hdr): void
+	{
+		$tables   = $this->tables($hdr);
+		$channels = Image::CHANNEL_RED | Image::CHANNEL_GREEN | Image::CHANNEL_BLUE;
+		$luma     = $hdr->luma();
+		$matrix   = $hdr->matrix();
+		$rows     = static::rows(...$matrix);
+
+		// gray as three channels for the matrix
+		if ($frame->getImageColorspace() === Image::COLORSPACE_GRAY) {
+			$frame->transformImageColorspace(Image::COLORSPACE_SRGB);
+		}
+
+		// set aside, as composites would blend with it
+		$mask = null;
+
+		if ($frame->getImageAlphaChannel() === true) {
+			$mask = clone $frame;
+			$mask->separateImageChannel(Image::CHANNEL_ALPHA);
+			$frame->setImageAlphaChannel(Image::ALPHACHANNEL_OFF);
+		}
+
+		$frame->clutImage($tables['light'], $channels);
+
+		if ($luma !== null) {
+			$weights = static::rows($luma, $luma, $luma);
+			$power   = clone $frame;
+			$power->colorMatrixImage($weights);
+			$power->evaluateImage(Image::EVALUATE_POW, Hdr::OOTF, $channels);
+
+			$frame->compositeImage($power, Image::COMPOSITE_MULTIPLY, 0, 0, $channels);
+		}
+
+		// HSB's brightness is the brightest channel
+		$gain = clone $frame;
+		$gain->transformImageColorspace(Image::COLORSPACE_HSB);
+		$gain->separateImageChannel(Image::CHANNEL_BLUE);
+		$gain->clutImage($tables['gain']);
+
+		$frame->compositeImage($gain, Image::COMPOSITE_MULTIPLY, 0, 0, $channels);
+		$frame->colorMatrixImage($rows);
+
+		// linear light, which the transform encodes as sRGB
+		$frame->setImageColorspace(Image::COLORSPACE_RGB);
+		$frame->transformImageColorspace(Image::COLORSPACE_SRGB);
+		$frame->clampImage();
+		$frame->profileImage('icc', null);
+
+		if ($mask !== null) {
+			$frame->compositeImage($mask, Image::COMPOSITE_COPYOPACITY, 0, 0);
+		}
+	}
+
+	protected function tones(): bool
+	{
+		// fewer bits would band the signal
+		return Image::getQuantumDepth()['quantumDepthLong'] >= 16;
 	}
 }
