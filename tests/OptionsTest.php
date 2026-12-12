@@ -205,6 +205,8 @@ class OptionsTest extends TestCase
 			'format mime'      => [['format' => 'image/png'], ['format' => Format::Png]],
 			'format case'      => [['format' => 'WEBP'], ['format' => Format::Webp]],
 
+			'unknown keys' => [['width' => 600, 'watermark' => 'logo.png'], ['width' => 600]],
+
 			'every key spelled out' => [
 				[
 					'blur'      => false,
@@ -285,11 +287,6 @@ class OptionsTest extends TestCase
 			'crop, no %'       => [['crop' => '70,30'], 'Invalid focus: 70,30'],
 			'crop, "0"'        => [['crop' => '0'], 'Invalid focus: 0'],
 			'crop, number'     => [['crop' => 5], 'Invalid crop: 5'],
-
-			'unknown'        => [['width' => 600, 'watermark' => 'logo.png'], 'Unknown option: watermark'],
-			'unknown, null'  => [['scaleWidth' => null], 'Unknown option: scaleWidth'],
-			'unknown, v5'    => [['filename' => 'photo.jpg', 'threads' => 4], 'Unknown option: filename, threads'],
-			'unknown, other' => [['other' => []], 'Unknown option: other'],
 			'crop, json'       => [
 				['crop' => '{"x":0.7,"y":0.3}'],
 				'Invalid focus: {"x":0.7,"y":0.3}'

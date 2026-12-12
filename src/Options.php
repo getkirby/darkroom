@@ -50,7 +50,7 @@ final readonly class Options extends Defaults
 	/**
 	 * From an array, defaults or a plan's key, also as a string
 	 *
-	 * @throws InvalidArgumentException For an unknown or invalid option, or an invalid key
+	 * @throws InvalidArgumentException For an invalid option or key
 	 */
 	public static function from(Defaults|Key|array|string $options): static
 	{
@@ -76,14 +76,6 @@ final readonly class Options extends Defaults
 		$sharpen   = $options['sharpen'] ?? null;
 
 		unset($options['greyscale'], $options['bw']);
-
-		$unknown = array_diff_key($options, get_class_vars(self::class));
-
-		if ($unknown !== []) {
-			throw new InvalidArgumentException(
-				message: 'Unknown option: ' . implode(', ', array_keys($unknown))
-			);
-		}
 
 		return new static(
 			width:     static::number('width', $options['width'] ?? null),
