@@ -205,44 +205,23 @@ class OptionsTest extends TestCase
 			'format mime'      => [['format' => 'image/png'], ['format' => Format::Png]],
 			'format case'      => [['format' => 'WEBP'], ['format' => Format::Webp]],
 
-			'unknown keys' => [
-				[
-					'filename'     => 'photo.jpg',
-					'scaleWidth'   => 0.5,
-					'scaleHeight'  => 0.5,
-					'sourceWidth'  => 1200,
-					'sourceHeight' => 800,
-					'threads'      => 4,
-					'width'        => 600,
-				],
-				[
-					'width' => 600,
-					'other' => [
-						'filename'     => 'photo.jpg',
-						'scaleWidth'   => 0.5,
-						'scaleHeight'  => 0.5,
-						'sourceWidth'  => 1200,
-						'sourceHeight' => 800,
-						'threads'      => 4,
-					]
-				]
-			],
+			'unknown keys' => [['width' => 600, 'watermark' => 'logo.png'], ['width' => 600]],
+
 			'every key spelled out' => [
 				[
-					'blur'        => false,
-					'crop'        => false,
-					'format'      => null,
-					'grayscale'   => false,
-					'height'      => null,
-					'quality'     => 90,
-					'scaleHeight' => null,
-					'scaleWidth'  => null,
-					'sharpen'     => null,
-					'width'       => null,
+					'blur'      => false,
+					'crop'      => false,
+					'format'    => null,
+					'grayscale' => false,
+					'height'    => null,
+					'interlace' => null,
+					'quality'   => 90,
+					'sharpen'   => null,
+					'strip'     => null,
+					'width'     => null,
 				],
 				[
 					'quality' => 90,
-					'other'   => ['scaleHeight' => null, 'scaleWidth' => null]
 				]
 			],
 		];
@@ -382,8 +361,7 @@ class OptionsTest extends TestCase
 			quality:   80,
 			format:    Format::Jpeg,
 			interlace: false,
-			strip:     [Meta::Camera],
-			other:     ['watermark' => 'logo.png']
+			strip:     [Meta::Camera]
 		);
 
 		$array = $options->toArray();
@@ -400,7 +378,6 @@ class OptionsTest extends TestCase
 			'blur'      => 5,
 			'grayscale' => true,
 			'sharpen'   => 25,
-			'watermark' => 'logo.png',
 		], $array);
 
 		$this->assertSame((array)$options, (array)$back);

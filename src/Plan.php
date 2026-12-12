@@ -125,8 +125,7 @@ final readonly class Plan
 			$options->sharpen === null &&
 			$options->grayscale === false &&
 			$options->quality === null &&
-			$options->interlace === null &&
-			$options->other === [];
+			$options->interlace === null;
 	}
 
 	/**
