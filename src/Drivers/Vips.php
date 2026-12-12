@@ -137,7 +137,7 @@ final class Vips extends Driver
 		$orientation = $this->orientation($plan);
 		$scale       = $plan->scale($orientation);
 		$region      = $plan->region($scale, $orientation);
-		$hdr         = Hdr::from($plan->source);
+		$hdr         = Hdr::from($plan);
 		$frames      = [];
 
 		// the frames are stacked top to bottom, each `$scale->height` high
@@ -460,7 +460,7 @@ final class Vips extends Driver
 		// savers without alpha flatten onto the white background; chroma is
 		// whole or at half resolution both ways (4:2:0), as libvips would write
 		// it whole from quality 90 on; JPEG's Huffman tables fit the image
-		$this->write($image, $target, $plan->format, [
+		$options = [
 			'Q'               => $quality,
 			'background'      => [$image->format === 'ushort' ? 65535 : 255],
 			'interlace'       => $plan->interlace,
@@ -468,7 +468,18 @@ final class Vips extends Driver
 			'optimize_coding' => true,
 			'page_height'     => $plan->size()->height,
 			'subsample_mode'  => $whole === true ? 'off' : 'on',
-		]);
+		];
+
+		// a kept HDR signal takes 16 bits in PNG and 10 in HEIF, with
+		// a profile that reserves the room for its code points
+		if ($plan->isHdr() === true) {
+			$options['bitdepth'] = $plan->format === Format::Png ? 16 : 10;
+			$profile             = static::srgb();
+
+			$image->setType(FFI::gtypes('VipsBlob'), 'icc-profile-data', $profile);
+		}
+
+		$this->write($image, $target, $plan->format, $options);
 	}
 
 	protected static function sharpen(Image $image, int $amount): Image

@@ -558,15 +558,28 @@ abstract class DriverTestCase extends TestCase
 		$this->assertSame($expected, $actual);
 	}
 
-	public function testProcessDepth(): void
+	public static function processDepthProvider(): array
 	{
-		$file = $this->file('thumb.png');
+		return [
+			'png'  => ['png'],
+			'avif' => ['avif'],
+			'heic' => ['heic'],
+		];
+	}
+
+	#[DataProvider('processDepthProvider')]
+	public function testProcessDepth(string $extension): void
+	{
+		$file = $this->file('thumb.' . $extension);
 
 		$this->process('png/16-bit.png', $file, static::OPTIONS);
 
-		$info = getimagesize($file);
+		$this->readable($file);
 
-		$this->assertSame(8, $info['bits']);
+		$image = new Imagick($file);
+
+		// more bits only make SDR thumbs larger
+		$this->assertSame(8, $image->getImageDepth());
 	}
 
 	/**
@@ -830,10 +843,10 @@ abstract class DriverTestCase extends TestCase
 	#[DataProvider('processHdrProvider')]
 	public function testProcessHdr(string $fixture, array $colors): void
 	{
-		$file  = $this->file('thumb.png');
+		$file  = $this->file('thumb.webp');
 		$width = 12 * count($colors);
 
-		$this->process($fixture, $file, ['width' => $width]);
+		$this->process($fixture, $file, ['width' => $width, 'quality' => 100]);
 
 		$image  = $this->image($file);
 		$actual = [];
@@ -847,19 +860,84 @@ abstract class DriverTestCase extends TestCase
 		$this->assertEqualsWithDelta($colors, $actual, 2);
 	}
 
-	public static function processHdrFormatProvider(): array
+	public static function processHdrKeepProvider(): array
 	{
 		return [
-			'jpeg' => ['jpg'],
-			'png'  => ['png'],
-			'webp' => ['webp'],
-			'avif' => ['avif'],
-			'heic' => ['heic'],
+			'png'  => ['png', 16],
+			'avif' => ['avif', 10],
+			'heic' => ['heic', 10],
 		];
 	}
 
-	#[DataProvider('processHdrFormatProvider')]
-	public function testProcessHdrFormat(string $extension): void
+	#[DataProvider('processHdrKeepProvider')]
+	public function testProcessHdrKeep(string $extension, int $depth): void
+	{
+		$file = $this->file('thumb.' . $extension);
+
+		$this->process('png/pq.png', $file, ['width' => 72], ['strip' => false]);
+
+		$this->readable($file);
+
+		$output = new Source($file);
+		$image  = new Imagick($file);
+		$values = [];
+
+		for ($patch = 0; $patch < 6; $patch++) {
+			$color    = $image->getImagePixelColor(12 * $patch + 6, 6);
+			$values[] = $color->getColorValue(Imagick::COLOR_RED);
+		}
+
+		// the PQ signal of 0, 100, 203, 500, 1000 and 4000 cd/m²,
+		// with its code points and peak instead of a profile
+		$this->assertEqualsWithDelta([0, 0.5081, 0.5807, 0.6765, 0.7518, 0.9026], $values, 0.005);
+		$this->assertSame([9, 16], array_slice($output->cicp(), 0, 2));
+		$this->assertSame(1000.0, $output->peak());
+		$this->assertSame('', $output->icc());
+		$this->assertSame($depth, $image->getImageDepth());
+	}
+
+	public static function processHdrKeepAlphaProvider(): array
+	{
+		return [
+			'png'  => ['png'],
+			'avif' => ['avif'],
+		];
+	}
+
+	#[DataProvider('processHdrKeepAlphaProvider')]
+	public function testProcessHdrKeepAlpha(string $extension): void
+	{
+		$file = $this->file('thumb.' . $extension);
+
+		$this->process('png/hlg.png', $file, ['width' => 60]);
+
+		$this->readable($file);
+
+		$output = new Source($file);
+		$image  = new Imagick($file);
+		$color  = $image->getImagePixelColor(54, 6);
+		$values = array_map(
+			fn (int $channel): float => $color->getColorValue($channel),
+			[Imagick::COLOR_RED, Imagick::COLOR_GREEN, Imagick::COLOR_BLUE, Imagick::COLOR_ALPHA]
+		);
+
+		// the half transparent orange's HLG signal
+		$this->assertEqualsWithDelta([1.0, 0.6, 0.3, 0.5], $values, 0.01);
+		$this->assertSame([9, 18], array_slice($output->cicp(), 0, 2));
+		$this->assertNull($output->peak());
+	}
+
+	public static function processHdrToneProvider(): array
+	{
+		return [
+			'jpeg'    => ['jpg'],
+			'webp'    => ['webp'],
+			'jpeg xl' => ['jxl'],
+		];
+	}
+
+	#[DataProvider('processHdrToneProvider')]
+	public function testProcessHdrTone(string $extension): void
 	{
 		$file = $this->file('thumb.' . $extension);
 		$p3   = file_get_contents(static::FIXTURES . '/p3.icc');

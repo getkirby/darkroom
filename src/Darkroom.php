@@ -188,7 +188,8 @@ final class Darkroom
 
 	/**
 	 * Writes the source's EXIF tags that the plan keeps and the
-	 * driver's profile into the thumb, if its format can hold them
+	 * driver's profile into the thumb, if its format can hold them,
+	 * and the code points of an HDR signal, which no library writes
 	 */
 	protected function meta(
 		Plan $plan,
@@ -197,8 +198,13 @@ final class Darkroom
 	): void {
 		$kept = Meta::kept($plan->strip);
 		$exif = $plan->source->keep($kept);
+		$hdr  = $plan->isHdr();
 
-		if ($exif === '' && $icc === null) {
+		if (
+			$exif === '' &&
+			$icc === null &&
+			$hdr === false
+		) {
 			return;
 		}
 
@@ -211,6 +217,12 @@ final class Darkroom
 		}
 
 		$data = Writer::embed($thumb, $plan->format, $exif, $icc);
+
+		if ($hdr === true) {
+			$cicp = $plan->source->cicp();
+			$peak = $plan->source->peak();
+			$data = Writer::signal($data, $plan->format, $cicp, $peak);
+		}
 
 		file_put_contents($file, $data);
 	}

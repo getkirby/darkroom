@@ -184,6 +184,14 @@ abstract class Driver
 	}
 
 	/**
+	 * sRGB-v2-micro of the Compact ICC Profiles (CC0)
+	 */
+	protected static function srgb(): string
+	{
+		return (string)file_get_contents(dirname(__DIR__) . '/assets/srgb.icc');
+	}
+
+	/**
 	 * Whether the driver tone-maps HDR (PQ or HLG) to sRGB
 	 */
 	protected function tones(): bool

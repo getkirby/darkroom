@@ -4,6 +4,7 @@ declare(strict_types = 1);
 
 namespace Darkroom;
 
+use Darkroom\Formats\Writer;
 use InvalidArgumentException;
 
 /**
@@ -151,6 +152,17 @@ final readonly class Plan
 			$options->grayscale === false &&
 			$options->quality === null &&
 			$options->interlace === null;
+	}
+
+	/**
+	 * Whether the thumb keeps the source's HDR signal (PQ or HLG),
+	 * as its format carries it; other formats get it tone-mapped
+	 */
+	public function isHdr(): bool
+	{
+		$writer = Writer::for($this->format);
+
+		return $this->source->isHdr() === true && $writer::HDR === true;
 	}
 
 	/**

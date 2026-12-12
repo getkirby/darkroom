@@ -4,7 +4,7 @@ declare(strict_types = 1);
 
 namespace Darkroom\Tools;
 
-use Darkroom\Source;
+use Darkroom\Plan;
 
 /**
  * PQ and HLG light for SDR by the reference white tone mapping of
@@ -149,11 +149,14 @@ final readonly class Hdr
 	}
 
 	/**
-	 * From the source's code points and peak; `null` for SDR
+	 * From the code points and peak of the plan's source;
+	 * `null` for SDR or a thumb that keeps the HDR signal
 	 */
-	public static function from(Source $source): self|null
+	public static function from(Plan $plan): self|null
 	{
-		if ($source->isHdr() === false) {
+		$source = $plan->source;
+
+		if ($source->isHdr() === false || $plan->isHdr() === true) {
 			return null;
 		}
 

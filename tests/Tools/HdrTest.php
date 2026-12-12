@@ -2,6 +2,9 @@
 
 namespace Darkroom\Tests\Tools;
 
+use Darkroom\Format;
+use Darkroom\Options;
+use Darkroom\Plan;
 use Darkroom\Source;
 use Darkroom\Tests\TestCase;
 use Darkroom\Tools\Hdr;
@@ -29,20 +32,35 @@ class HdrTest extends TestCase
 		int $primaries,
 		float $peak
 	): void {
-		$source = new Source(static::FIXTURES . '/' . $file);
+		$source  = new Source(static::FIXTURES . '/' . $file);
+		$options = new Options(format: Format::Jpeg);
+		$plan    = Plan::for($source, $options);
 
-		$hdr = Hdr::from($source);
+		$hdr = Hdr::from($plan);
 
 		$this->assertSame($transfer, $hdr->transfer);
 		$this->assertSame($primaries, $hdr->primaries);
 		$this->assertSame($peak, $hdr->peak);
 	}
 
+	public function testFromKept(): void
+	{
+		$source  = new Source(static::FIXTURES . '/png/pq.png');
+		$options = new Options(format: Format::Avif);
+		$plan    = Plan::for($source, $options);
+
+		$hdr = Hdr::from($plan);
+
+		$this->assertNull($hdr);
+	}
+
 	public function testFromSdr(): void
 	{
-		$source = new Source(static::FIXTURES . '/png/16-bit.png');
+		$source  = new Source(static::FIXTURES . '/png/16-bit.png');
+		$options = new Options(format: Format::Jpeg);
+		$plan    = Plan::for($source, $options);
 
-		$hdr = Hdr::from($source);
+		$hdr = Hdr::from($plan);
 
 		$this->assertNull($hdr);
 	}

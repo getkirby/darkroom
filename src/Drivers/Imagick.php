@@ -149,6 +149,17 @@ final class Imagick extends Driver
 
 		[$quality, $whole] = Quality::for($plan->format, $plan->quality);
 
+		// as libvips writes: 8 bits, but 16 in PNG and 10 in HEIF for
+		// a kept HDR signal; the source's depth would make them differ
+		$hdr   = $plan->isHdr();
+		$depth = match ($plan->format) {
+			Format::Png  => $hdr === true ? 16 : 8,
+			Format::Avif,
+			Format::Heic => $hdr === true ? 10 : 8,
+			Format::Jxl  => 8,
+			default      => null
+		};
+
 		// AVIF and JPEG XL read the wand's quality,
 		// JPEG and WebP each frame's, set below
 		$image->setCompressionQuality($quality);
@@ -183,9 +194,8 @@ final class Imagick extends Driver
 		foreach ($image as $frame) {
 			$frame->setImageCompressionQuality($quality);
 
-			// 16 bits only make thumbs larger
-			if ($plan->format === Format::Png) {
-				$frame->setImageDepth(8);
+			if ($depth !== null) {
+				$frame->setImageDepth($depth);
 			}
 
 			// flattens onto white, as encoders without alpha
@@ -277,10 +287,16 @@ final class Imagick extends Driver
 			static::cmyk($frame);
 		}
 
-		$hdr = Hdr::from($plan->source);
+		$hdr = Hdr::from($plan);
 
 		if ($hdr !== null) {
 			$this->tone($frame, $hdr);
+		}
+
+		// reserves the room for the code points of the kept signal
+		if ($plan->isHdr() === true) {
+			$profile = static::srgb();
+			$frame->setImageProfile('icc', $profile);
 		}
 
 		static::orient($frame, $orientation);
@@ -477,14 +493,6 @@ final class Imagick extends Driver
 			0.0, 0.0, 0.0, 1.0, 0.0,
 			0.0, 0.0, 0.0, 0.0, 1.0,
 		];
-	}
-
-	/**
-	 * sRGB-v2-micro of the Compact ICC Profiles (CC0)
-	 */
-	protected static function srgb(): string
-	{
-		return (string)file_get_contents(dirname(__DIR__, 2) . '/assets/srgb.icc');
 	}
 
 	/**

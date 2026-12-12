@@ -561,6 +561,31 @@ class PlanTest extends TestCase
 		$this->assertFalse($resized->isCopy());
 	}
 
+	public static function isHdrProvider(): array
+	{
+		return [
+			'png'      => ['png/pq.png', Format::Png, true],
+			'avif'     => ['png/pq.png', Format::Avif, true],
+			'heic'     => ['png/hlg.png', Format::Heic, true],
+			'jpeg'     => ['png/pq.png', Format::Jpeg, false],
+			'webp'     => ['png/hlg.png', Format::Webp, false],
+			'jpeg xl'  => ['png/pq.png', Format::Jxl, false],
+			'sdr'      => ['png/16-bit.png', Format::Png, false],
+			'sdr avif' => ['heif/plain.avif', Format::Avif, false],
+		];
+	}
+
+	#[DataProvider('isHdrProvider')]
+	public function testIsHdr(string $fixture, Format $format, bool $hdr): void
+	{
+		$source  = new Source(self::FIXTURES . '/' . $fixture);
+		$options = new Options(format: $format);
+
+		$plan = Plan::for($source, $options);
+
+		$this->assertSame($hdr, $plan->isHdr());
+	}
+
 	public static function jpegSizeProvider(): array
 	{
 		$none    = Orientation::None;

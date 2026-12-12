@@ -2,7 +2,9 @@
 
 namespace Darkroom\Tests\Formats\Heif;
 
+use Darkroom\Format;
 use Darkroom\Formats\Heif\Iloc;
+use Darkroom\Formats\Heif\Ipma;
 use Darkroom\Formats\Heif\Items;
 use Darkroom\Formats\Heif\Meta;
 use Darkroom\Formats\Heif\Writer;
@@ -13,10 +15,119 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 #[CoversClass(Writer::class)]
 #[CoversClass(Iloc::class)]
+#[CoversClass(Ipma::class)]
 #[CoversClass(Items::class)]
 #[CoversClass(Meta::class)]
 class WriterTest extends HeifTestCase
 {
+	protected static function profiled(int $length): string
+	{
+		$icc  = self::icc(max($length, 4));
+		$prof = self::box('colr', 'prof' . substr($icc, 0, $length));
+		$irot = self::irot(1);
+
+		return self::primary($prof, $irot);
+	}
+
+	public function testSignal(): void
+	{
+		$data = self::profiled(200);
+		$iprp = strpos($data, 'iprp');
+
+		$signal = Writer::signal($data, Format::Heic, [9, 16, 9, 1], 703.0);
+
+		// libheif's matrix; the orientation after the profile keeps its index
+		$this->assertSame(strlen($data), strlen($signal));
+		$this->assertSame(substr($data, 0, $iprp), substr($signal, 0, $iprp));
+		$this->assertSame([9, 16, 6, 1], self::cicp($signal));
+		$this->assertSame(703.0, self::peak($signal));
+		$this->assertSame('', self::profile($signal));
+		$this->assertSame(Orientation::Rotate270, self::read($signal)->orientation);
+	}
+
+	public function testSignalExact(): void
+	{
+		// a box of 32 bytes: the code points, the peak and one more index
+		$data = self::profiled(20);
+
+		$signal = Writer::signal($data, Format::Heic, [9, 16, 9, 1], 1000.0);
+
+		$this->assertSame(strlen($data), strlen($signal));
+		$this->assertSame([9, 16, 6, 1], self::cicp($signal));
+		$this->assertSame(1000.0, self::peak($signal));
+		$this->assertStringNotContainsString('free', $signal);
+	}
+
+	public function testSignalPeakless(): void
+	{
+		$data = self::profiled(200);
+
+		$signal = Writer::signal($data, Format::Heic, [9, 18, 9, 1], null);
+
+		$this->assertSame([9, 18, 6, 1], self::cicp($signal));
+		$this->assertNull(self::peak($signal));
+		$this->assertStringNotContainsString('clli', $signal);
+	}
+
+	public function testSignalTruncated(): void
+	{
+		$data = self::profiled(200);
+
+		for ($length = 0; $length <= strlen($data); $length++) {
+			$truncated = substr($data, 0, $length);
+
+			$signal = Writer::signal($truncated, Format::Heic, [9, 16, 9, 1], 1000.0);
+
+			$this->assertSame($length, strlen($signal));
+		}
+	}
+
+	public static function signalUnchangedProvider(): array
+	{
+		$ispe  = self::ispe();
+		$irot  = self::irot(1);
+		$prof  = self::box('colr', 'prof' . self::icc(200));
+		$ipco  = self::ipco($ispe, $prof);
+		$other = self::ipma([1 => [1], 2 => [1, 2]]);
+		$cut   = substr(self::ipma([1 => [1, 2]]), 0, 14);
+		$pitm  = self::pitm(1);
+
+		return [
+			'no profile'   => [self::primary($irot)],
+			'other item'   => [self::heif($pitm, self::iprp($ipco, $other))],
+			'cut off ipma' => [self::heif($pitm, self::iprp($ipco, $cut))],
+			'no room'      => [self::profiled(10)],
+			'no room left' => [self::profiled(23)],
+			'no iprp'      => [self::heif($pitm)],
+		];
+	}
+
+	#[DataProvider('signalUnchangedProvider')]
+	public function testSignalUnchanged(string $data): void
+	{
+		$signal = Writer::signal($data, Format::Heic, [9, 16, 9, 1], 1000.0);
+
+		$this->assertSame($data, $signal);
+	}
+
+	public function testSignalWide(): void
+	{
+		$ispe = self::ispe();
+		$prof = self::box('colr', 'prof' . self::icc(200));
+		$irot = self::irot(3);
+		$ipco = self::ipco($ispe, $prof, $irot);
+		$ipma = self::ipma([1 => [1, 0x8002, 3]], version: 1, flags: 1);
+		$iprp = self::iprp($ipco, $ipma);
+		$pitm = self::pitm(1, version: 1);
+		$data = self::heif($pitm, $iprp);
+
+		$signal = Writer::signal($data, Format::Avif, [12, 16, 9, 1], 4000.0);
+
+		$this->assertSame([12, 16, 6, 1], self::cicp($signal));
+		$this->assertSame(4000.0, self::peak($signal));
+		$this->assertSame(Orientation::Rotate90, self::read($signal)->orientation);
+	}
+
 	public function testStrip(): void
 	{
 		$tiff     = self::tiff(6);
