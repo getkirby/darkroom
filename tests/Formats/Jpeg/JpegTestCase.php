@@ -2,7 +2,6 @@
 
 namespace Darkroom\Tests\Formats\Jpeg;
 
-use Darkroom\Formats\Jpeg\Mpf;
 use Darkroom\Formats\Jpeg\Reader;
 use Darkroom\Formats\Jpeg\Writer;
 use Darkroom\Tests\Formats\FormatTestCase;
@@ -34,6 +33,18 @@ abstract class JpegTestCase extends FormatTestCase
 		$components = "\x03\x01\x22\0\x02\x11\x01\x03\x11\x01";
 
 		return self::segment($marker, "\x08" . $size . $components);
+	}
+
+	/**
+	 * A JPEG file of 30 × 20 pixels with these segments before its image data
+	 */
+	protected static function image(string ...$segments): string
+	{
+		$quant = self::segment(0xDB, "\0" . str_repeat("\x01", 64));
+		$frame = self::frame(30, 20);
+		$scan  = self::segment(0xDA, "\x01\x01\0\0\x3F\0") . "\x12\xFF\0\x34";
+
+		return self::jpeg(...$segments, ...[$quant, $frame, $scan, "\xFF\xD9"]);
 	}
 
 	/**
@@ -90,18 +101,6 @@ abstract class JpegTestCase extends FormatTestCase
 	protected static function jpeg(string ...$segments): string
 	{
 		return "\xFF\xD8" . implode('', $segments);
-	}
-
-	/**
-	 * The image after the primary one, as its index lists it
-	 */
-	protected static function secondary(string $data): string
-	{
-		$start           = strpos($data, Mpf::SIGNATURE);
-		$index           = Mpf::from(substr($data, $start));
-		[$size, $offset] = $index->images[1];
-
-		return substr($data, $start + 4 + $offset, $size);
 	}
 
 	/**

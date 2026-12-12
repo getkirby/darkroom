@@ -8,6 +8,7 @@ use Closure;
 use Darkroom\Exception\Exception;
 use Darkroom\Exception\LimitException;
 use Darkroom\Exception\UnsupportedException;
+use Darkroom\Formats\Jpeg\Writer as Jpeg;
 use Darkroom\Formats\Writer;
 use InvalidArgumentException;
 
@@ -126,6 +127,63 @@ final class Darkroom
 		throw new UnsupportedException(
 			message: 'No driver converts to an allowed format: ' . $source->file
 		);
+	}
+
+	/**
+	 * Adds the source's gain map to a JPEG thumb, scaled along
+	 * by the driver, for screens that show the photo in HDR
+	 */
+	protected function gainmap(
+		Driver $driver,
+		Plan $plan,
+		string $file
+	): void {
+		$map = $plan->format === Format::Jpeg ? $plan->source->gainmap() : '';
+
+		if ($map === '') {
+			return;
+		}
+
+		// the primary image's orientation applies to its map as well,
+		// whose profile, if any, describes its gains, not colors to convert
+		$orientation = $plan->source->orientation();
+		$exif        = $plan->source->keep([], $orientation);
+		$turned      = Writer::embed($map, Format::Jpeg, $exif, '');
+		$source      = $file . '.map';
+		$target      = $file . '.map.jpg';
+
+		$this->temps[$source] = true;
+		$this->temps[$target] = true;
+
+		try {
+			file_put_contents($source, $turned);
+
+			$open   = $this->open($source);
+			$scaled = $plan->gainmap($open);
+
+			$driver->process($scaled, $target);
+
+			$thumb = @file_get_contents($file);
+			$small = @file_get_contents($target);
+
+			if ($thumb === false || $small === false) {
+				throw new Exception(
+					message: 'Can\'t read the thumb: ' . $file
+				);
+			}
+
+			$data = Jpeg::join($thumb, $small, $map);
+
+			file_put_contents($file, $data);
+		} finally {
+			foreach ([$source, $target] as $temp) {
+				unset($this->temps[$temp]);
+
+				if (is_file($temp) === true) {
+					unlink($temp);
+				}
+			}
+		}
 	}
 
 	public function info(): array
@@ -310,6 +368,8 @@ final class Darkroom
 
 		$this->write($dst, function (string $temp) use ($driver, $plan): void {
 			$driver->process($plan, $temp);
+
+			$this->gainmap($driver, $plan, $temp);
 
 			$icc = $driver->icc($plan);
 

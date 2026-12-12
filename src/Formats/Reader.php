@@ -71,6 +71,14 @@ abstract class Reader
 		};
 	}
 
+	/**
+	 * The gain map image, if the format stores it as an image file
+	 */
+	public function gainmap(): string
+	{
+		return '';
+	}
+
 	abstract public function header(): Header;
 
 	public function icc(): string

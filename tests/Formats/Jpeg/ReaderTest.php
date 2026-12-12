@@ -60,6 +60,68 @@ class ReaderTest extends JpegTestCase
 		$this->assertSame('', self::exif($empty));
 	}
 
+	public static function gainmapProvider(): array
+	{
+		$xmp   = "http://ns.adobe.com/xap/1.0/\0";
+		$adobe = self::segment(0xE1, $xmp . '<x:xmpmeta xmlns:hdrgm="http://ns.adobe.com/hdr-gain-map/1.0/"/>');
+		$apple = self::segment(0xE1, $xmp . '<x:xmpmeta xmlns:HDRGainMap="http://ns.apple.com/HDRGainMap/1.0/"/>');
+		$iso   = self::segment(0xE2, "urn:iso:std:iso:ts:21496:-1\0" . str_repeat("\x01", 20));
+		$plain = self::xmp();
+
+		return [
+			'adobe'      => [$adobe, true],
+			'iso'        => [$iso, true],
+			'apple, iso' => [$apple . $iso, true],
+			'apple'      => [$apple, false],
+			'none'       => [$plain, false],
+		];
+	}
+
+	#[DataProvider('gainmapProvider')]
+	public function testGainmap(string $declaration, bool $found): void
+	{
+		$image  = self::image($declaration);
+		$xmp    = self::xmp();
+		$head   = self::jpeg($xmp);
+		$primary = self::image();
+		$tail   = substr($primary, 2);
+		$data   = self::indexed($head, $tail, $image);
+		$handle = self::handle($data);
+		$reader = new Reader($handle);
+
+		$gainmap = $reader->gainmap();
+
+		$this->assertSame($found === true ? $image : '', $gainmap);
+	}
+
+	/**
+	 * `vips grey grey.v 30 20`, `vips linear grey.v light.v 4 0`,
+	 * `vips bandjoin "light.v light.v light.v" rgb.v` and
+	 * `vips copy rgb.v gainmap.jpg --interpretation scrgb` (libvips 8.18)
+	 */
+	public function testGainmapFixture(): void
+	{
+		$data     = self::fixture('gainmap.jpg');
+		$handle   = self::handle($data);
+		$reader   = new Reader($handle);
+		$expected = self::secondary($data);
+
+		$gainmap = $reader->gainmap();
+
+		$this->assertSame($expected, $gainmap);
+	}
+
+	public function testGainmapNone(): void
+	{
+		$data   = self::fixture('exif.jpg');
+		$handle = self::handle($data);
+		$reader = new Reader($handle);
+
+		$gainmap = $reader->gainmap();
+
+		$this->assertSame('', $gainmap);
+	}
+
 	public function testIcc(): void
 	{
 		$data = self::fixture('icc.jpg');
@@ -149,6 +211,22 @@ class ReaderTest extends JpegTestCase
 
 			$this->assertSame($length >= $end ? $p3 : '', self::profile($truncated));
 		}
+	}
+
+	public function testMetadata(): void
+	{
+		$jfif   = self::segment(0xE0, "JFIF\0");
+		$adobe  = self::segment(0xE1, "http://ns.adobe.com/xap/1.0/\0<x:xmpmeta xmlns:hdrgm=\"http://ns.adobe.com/hdr-gain-map/1.0/\"/>");
+		$exif   = self::app1(6);
+		$icc    = self::segment(0xE2, "ICC_PROFILE\0\x01\x01profile");
+		$iso    = self::segment(0xE2, "urn:iso:std:iso:ts:21496:-1\0" . str_repeat("\x01", 20));
+		$data   = self::image($jfif, $adobe, $exif, $icc, $iso);
+		$handle = self::handle($data);
+		$reader = new Reader($handle);
+
+		$metadata = $reader->metadata();
+
+		$this->assertSame($adobe . $icc . $iso, $metadata);
 	}
 
 	public static function readProvider(): array

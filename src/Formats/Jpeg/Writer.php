@@ -13,45 +13,36 @@ use Darkroom\Formats\Writer as Base;
 final class Writer extends Base
 {
 	/**
-	 * Adobe's gain map namespace, which decoders
-	 * look for in the primary image's XMP
-	 */
-	protected const string ADOBE = 'http://ns.adobe.com/hdr-gain-map/1.0/';
-
-	/**
 	 * The most bytes of data in a segment, after its length
 	 */
 	protected const int DATA = 65533;
 
 	/**
-	 * What a gain map image declares itself by
+	 * ISO 21496-1 gain map metadata's version in the
+	 * primary image: minimum and writer version 0
 	 */
-	protected const array GAINMAP = [
-		self::ADOBE,
-		'http://ns.apple.com/HDRGainMap/1.0/',
-		self::ISO,
-	];
-
-	/**
-	 * The start of an APP2 segment of ISO 21496-1 gain map metadata
-	 */
-	protected const string ISO = "urn:iso:std:iso:ts:21496:-1\0";
+	protected const string ISO = Reader::ISO . "\0\0\0\0";
 	public const bool ORIENTS = true;
 
 	/**
 	 * XMP with nothing but Adobe's gain map version
 	 */
 	protected const string VERSION =
-		self::XMP .
+		Reader::XMP .
 		'<x:xmpmeta xmlns:x="adobe:ns:meta/">' .
 		'<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' .
-		'<rdf:Description rdf:about="" xmlns:hdrgm="' . self::ADOBE . '" hdrgm:Version="1.0"/>' .
+		'<rdf:Description rdf:about="" xmlns:hdrgm="' . Reader::ADOBE . '" hdrgm:Version="1.0"/>' .
 		'</rdf:RDF></x:xmpmeta>';
 
 	/**
-	 * The start of an APP1 segment of XMP
+	 * Where segments go: after the start of image and JFIF, which come first
 	 */
-	protected const string XMP = "http://ns.adobe.com/xap/1.0/\0";
+	protected static function after(string $jpeg): int
+	{
+		$jfif = substr($jpeg, 2, 2) === "\xFF\xE0";
+
+		return $jfif === true ? 4 + Bytes::int(substr($jpeg, 4, 2)) : 2;
+	}
 
 	/**
 	 * Copies the index's other images after the primary one, which
@@ -94,35 +85,6 @@ final class Writer extends Base
 	}
 
 	/**
-	 * The first of `GAINMAP` that the image at `$offset`
-	 * declares itself a gain map by, if any
-	 *
-	 * @param resource $handle
-	 */
-	protected static function gainmap(
-		$handle,
-		int $offset,
-		int $size
-	): string|null {
-		Bytes::seek($handle, $offset);
-
-		// at most 1 MB, which covers the segments before the image data
-		$data = Bytes::bytes($handle, $size);
-
-		if (str_starts_with($data, Reader::SIGNATURE) === false) {
-			return null;
-		}
-
-		foreach (self::GAINMAP as $declaration) {
-			if (str_contains($data, $declaration) === true) {
-				return $declaration;
-			}
-		}
-
-		return null;
-	}
-
-	/**
 	 * The index of the images from the APP2 segment just read
 	 * if one of them is a gain map, with what that one declares itself by
 	 *
@@ -137,7 +99,7 @@ final class Writer extends Base
 		$found    = null;
 
 		foreach (array_slice($index?->images ?? [], 1) as [$size, $offset]) {
-			$found = self::gainmap($handle, $tiff + $offset, $size);
+			$found = Reader::declaration($handle, $tiff + $offset, $size);
 
 			if ($found !== null) {
 				break;
@@ -151,6 +113,51 @@ final class Writer extends Base
 		}
 
 		return [$index, $found];
+	}
+
+	/**
+	 * The thumb followed by its gain map's thumb, with an index of both;
+	 * the map gets the metadata of the source's map image, `$source`
+	 */
+	public static function join(
+		string $thumb,
+		string $map,
+		string $source
+	): string {
+		$handle = fopen('php://memory', 'w+b');
+
+		if ($handle === false) {
+			return $thumb;
+		}
+
+		fwrite($handle, $source);
+
+		$reader = new Reader($handle);
+		$own    = $reader->metadata();
+		$base   = '';
+
+		// decoders look for the versions of the map's metadata in the primary image
+		if (str_contains($own, Reader::ADOBE) === true) {
+			$base .= self::segment(0xE1, self::VERSION);
+		}
+
+		if (str_contains($own, Reader::ISO) === true) {
+			$base .= self::segment(0xE2, self::ISO);
+		}
+
+		$at  = self::after($map);
+		$map = substr_replace($map, $own, $at, 0);
+
+		// the offsets count from the index's TIFF header
+		$at      = self::after($thumb);
+		$blank   = Mpf::data([[0, 0], [0, 0]]);
+		$primary = strlen($thumb) + strlen($base) + 4 + strlen($blank);
+		$tiff    = $at + strlen($base) + 4 + strlen(Mpf::SIGNATURE);
+		$data    = Mpf::data([[$primary, 0], [strlen($map), $primary - $tiff]]);
+		$index   = self::segment(0xE2, $data);
+		$thumb   = substr_replace($thumb, $base . $index, $at, 0);
+
+		return $thumb . $map;
 	}
 
 	/**
@@ -277,7 +284,7 @@ final class Writer extends Base
 			// drops other application segments and comments
 			$keep = match ($marker) {
 				0xE0    => str_starts_with($data, "JFIF\0"),
-				0xE2    => $color === true || $index !== null || str_starts_with($data, self::ISO),
+				0xE2    => $color === true || $index !== null || str_starts_with($data, Reader::ISO),
 				0xEE    => str_starts_with($data, 'Adobe'),
 				0xFE    => false,
 				default => $marker < 0xE0 || $marker > 0xEF
@@ -299,7 +306,7 @@ final class Writer extends Base
 				[$list, $declaration] = $index;
 
 				// decoders look for Adobe's gain map version in the primary image
-				if ($declaration === self::ADOBE) {
+				if ($declaration === Reader::ADOBE) {
 					$version = self::segment(0xE1, self::VERSION);
 					fwrite($out, $version);
 				}

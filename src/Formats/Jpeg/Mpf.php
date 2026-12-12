@@ -36,6 +36,31 @@ final readonly class Mpf
 	}
 
 	/**
+	 * An APP2 segment's data, big-endian, that lists the primary image and the
+	 * others; their offsets count from the TIFF header, the primary one's is 0
+	 *
+	 * @param list<array{int, int}> $images Size and offset of each image
+	 */
+	public static function data(array $images): string
+	{
+		$list = '';
+
+		// a primary image's attributes: baseline JPEG
+		foreach ($images as $number => [$size, $offset]) {
+			$list .= pack('NNNnn', $number === 0 ? 0x030000 : 0, $size, $offset, 0, 0);
+		}
+
+		// version, number of images and the list, which follows the IFD
+		$ifd = pack('n', 3) .
+			pack('nnN', 0xB000, 7, 4) . '0100' .
+			pack('nnNN', 0xB001, 4, 1, count($images)) .
+			pack('nnNN', self::ENTRIES, 7, strlen($list), 50) .
+			pack('N', 0);
+
+		return self::SIGNATURE . "MM\0*" . pack('N', 8) . $ifd . $list;
+	}
+
+	/**
 	 * From an APP2 segment's data; `null` without a list whose
 	 * images follow each other without overlapping
 	 */

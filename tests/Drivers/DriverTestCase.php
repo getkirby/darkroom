@@ -164,6 +164,35 @@ abstract class DriverTestCase extends TestCase
 		return $image->getNumberImages();
 	}
 
+	/**
+	 * Whether the image is bright at the center of each cell of a grid
+	 *
+	 * @return list<bool>
+	 */
+	protected static function glows(
+		string $data,
+		int $grid,
+		float $threshold
+	): array {
+		$image = new Imagick();
+		$image->readImageBlob($data);
+
+		$width  = $image->getImageWidth();
+		$height = $image->getImageHeight();
+		$cells  = [];
+
+		for ($row = 0; $row < $grid; $row++) {
+			for ($column = 0; $column < $grid; $column++) {
+				$x       = (int)(($column + 0.5) * $width / $grid);
+				$y       = (int)(($row + 0.5) * $height / $grid);
+				$color   = $image->getImagePixelColor($x, $y);
+				$cells[] = $color->getColorValue(Imagick::COLOR_RED) > $threshold;
+			}
+		}
+
+		return $cells;
+	}
+
 	protected static function grey(
 		int $width,
 		int $height,
@@ -728,6 +757,83 @@ abstract class DriverTestCase extends TestCase
 
 			$this->assertSame($expected, $actual);
 		}
+	}
+
+	public static function processGainmapProvider(): array
+	{
+		return [
+			'whole'  => [Orientation::None, ['width' => 64], 4],
+			'turned' => [Orientation::Rotate90, ['width' => 32], 4],
+			'part'   => [Orientation::None, ['crop' => new Rect(16, 8, 48, 24)], 3],
+		];
+	}
+
+	/**
+	 * `vips black black.v 64 32`, `vips linear black.v grey.v 1 0.2`,
+	 * `vips draw_rect grey.v 4 0 0 32 16 --fill`,
+	 * `vips bandjoin "grey.v grey.v grey.v" rgb.v` and
+	 * `vips copy rgb.v gainmap-quadrant.jpg --interpretation scrgb` (libvips 8.18)
+	 */
+	#[DataProvider('processGainmapProvider')]
+	public function testProcessGainmap(
+		Orientation $orientation,
+		array $options,
+		int $grid
+	): void {
+		$fixture  = file_get_contents(static::FIXTURES . '/gainmap-quadrant.jpg');
+		$app1     = static::app1($orientation->value);
+		$source   = $this->file('source.jpg', substr_replace($fixture, $app1, 2, 0));
+		$file     = $this->file('thumb.jpg');
+		$darkroom = new Darkroom([$this->driver]);
+
+		$darkroom->process($source, $file, $options);
+
+		$this->readable($file);
+
+		$data  = file_get_contents($file);
+		$map   = static::secondary($data);
+		$size  = getimagesizefromstring($data);
+		$small = getimagesizefromstring($map);
+		$iso   = "urn:iso:std:iso:ts:21496:-1\0";
+		$image = new Imagick();
+
+		$image->readImageBlob($map);
+
+		$range   = $image->getImageChannelRange(Imagick::CHANNEL_RED);
+		$quantum = Imagick::getQuantumRange()['quantumRangeLong'];
+
+		// the bright quarter lies at the same place in both
+		$base = static::glows($data, $grid, 0.67);
+		$gain = static::glows($map, $grid, 0.23);
+
+		$this->assertSame($base, $gain);
+		$this->assertContains(true, $base);
+		$this->assertContains(false, $base);
+		$this->assertSame([intdiv($size[0], 2), intdiv($size[1], 2)], [$small[0], $small[1]]);
+		$this->assertStringContainsString($iso . "\0\0\0\0", $data);
+		$this->assertStringContainsString($iso, $map);
+
+		// the gains as they were, with the profile that describes them
+		$this->assertEqualsWithDelta(0.41, $range['maxima'] / $quantum, 0.05);
+		$this->assertSame(1, substr_count($map, 'ICC_PROFILE'));
+	}
+
+	public function testProcessGainmapFormat(): void
+	{
+		$file     = $this->file('thumb.webp');
+		$darkroom = new Darkroom([$this->driver]);
+		$source   = static::FIXTURES . '/gainmap-quadrant.jpg';
+
+		if ($this->driver->canWrite(Format::Webp) === false) {
+			$this->skip('Can\'t write webp', $this->driver, Format::Webp);
+		}
+
+		$darkroom->process($source, $file, ['width' => 32]);
+
+		$data = file_get_contents($file);
+
+		$this->assertStringNotContainsString('hdr-gain-map', $data);
+		$this->assertSame(1, substr_count($data, 'RIFF'));
 	}
 
 	public function testProcessGifAlpha(): void

@@ -78,6 +78,16 @@ final class Source
 		);
 	}
 
+	/**
+	 * The gain map image of a JPEG file, which JPEG thumbs scale along
+	 *
+	 * @internal
+	 */
+	public function gainmap(): string
+	{
+		return Reader::open($this->file)?->gainmap() ?? '';
+	}
+
 	protected function header(): Header
 	{
 		if ($this->header !== null) {

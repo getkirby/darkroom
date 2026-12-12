@@ -2,6 +2,7 @@
 
 namespace Darkroom\Tests;
 
+use Darkroom\Formats\Jpeg\Mpf;
 use Darkroom\Orientation;
 use Darkroom\Rect;
 use Darkroom\Size;
@@ -110,6 +111,18 @@ abstract class TestCase extends BaseTestCase
 		$pad = strlen($data) % 2 === 1 ? "\0" : '';
 
 		return $type . pack('V', strlen($data)) . $data . $pad;
+	}
+
+	/**
+	 * The image after the primary one, as its index lists it
+	 */
+	protected static function secondary(string $data): string
+	{
+		$start           = strpos($data, Mpf::SIGNATURE);
+		$index           = Mpf::from(substr($data, $start));
+		[$size, $offset] = $index->images[1];
+
+		return substr($data, $start + 4 + $offset, $size);
 	}
 
 	protected static function segment(int $marker, string $data): string

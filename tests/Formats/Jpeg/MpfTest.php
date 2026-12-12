@@ -9,6 +9,17 @@ use PHPUnit\Framework\Attributes\DataProvider;
 #[CoversClass(Mpf::class)]
 class MpfTest extends JpegTestCase
 {
+	public function testData(): void
+	{
+		$images = [[5000, 0], [300, 4900], [200, 5200]];
+
+		$data  = Mpf::data($images);
+		$index = Mpf::from($data);
+
+		$this->assertSame($images, $index?->images);
+		$this->assertSame(strlen(self::index($images)), strlen($data));
+	}
+
 	public static function fromProvider(): array
 	{
 		return [

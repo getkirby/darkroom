@@ -272,6 +272,19 @@ class SourceTest extends TestCase
 	 * `vips copy icc.jpg 'icc.png[keep=icc]'`
 	 * `magick icc.jpg -strip -profile p3.icc icc.<extension>`
 	 */
+	public function testGainmap(): void
+	{
+		$source = self::fixture('gainmap.jpg');
+		$plain  = self::fixture('exif.jpg');
+
+		$gainmap = $source->gainmap();
+		$none    = $plain->gainmap();
+
+		$this->assertStringStartsWith("\xFF\xD8", $gainmap);
+		$this->assertSame(1120, strlen($gainmap));
+		$this->assertSame('', $none);
+	}
+
 	public function testIcc(): void
 	{
 		$p3    = file_get_contents(self::FIXTURES . '/p3.icc');
