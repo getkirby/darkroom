@@ -61,6 +61,7 @@ $darkroom->process($plan, $file);
 |---|---|
 | `width`, `height` | Pixels; without `crop`, the thumb fits into both |
 | `crop` | `true`, a position (`center`, `top`, `top left`, … `bottom right`), a focus point (`'70% 30%'`) or a [`Darkroom\Rect`](src/Rect.php) in pixels |
+| `ratio` | Width by height (`1.5` or `'3/2'`) of the part to cut, placed by `crop`; the thumb fits into `width` and `height` |
 | `quality` | 1–100, see [Quality](#quality) |
 | `format` | An extension or MIME type; with `process()`, it must match the file's extension |
 | `blur` | Gaussian sigma in output pixels, 1–100; `true` is 10 |

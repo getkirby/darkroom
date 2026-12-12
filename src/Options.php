@@ -12,6 +12,7 @@ use InvalidArgumentException;
 final readonly class Options extends Defaults
 {
 	/**
+	 * @param $ratio Width by height of the part to cut, placed by `$crop`
 	 * @param $crop Gravity name, `x% y%` or the part in pixels
 	 * @param $blur Gaussian sigma in output pixels, 1–100
 	 * @param $sharpen Amount, 1–100
@@ -21,6 +22,7 @@ final readonly class Options extends Defaults
 	public function __construct(
 		public int|null $width = null,
 		public int|null $height = null,
+		public float|null $ratio = null,
 		public Rect|string|null $crop = null,
 		public int|null $blur = null,
 		public bool $grayscale = false,
@@ -80,6 +82,7 @@ final readonly class Options extends Defaults
 		return new static(
 			width:     static::number('width', $options['width'] ?? null),
 			height:    static::number('height', $options['height'] ?? null),
+			ratio:     static::ratio($options['ratio'] ?? null),
 			crop:      static::position($options['crop'] ?? null),
 			blur:      static::number('blur', $blur === true ? 10 : $blur, 100),
 			grayscale: static::flag('grayscale', $grayscale) === true,
@@ -126,6 +129,39 @@ final readonly class Options extends Defaults
 	}
 
 	/**
+	 * A number or `width/height`
+	 *
+	 * @throws InvalidArgumentException For an invalid ratio
+	 */
+	protected static function ratio(mixed $ratio): float|null
+	{
+		if (in_array($ratio, [null, '', false], true) === true) {
+			return null;
+		}
+
+		$number = filter_var($ratio, FILTER_VALIDATE_FLOAT);
+
+		if (
+			is_string($ratio) === true &&
+			preg_match('!^(\d+(?:\.\d+)?)/(\d+(?:\.\d+)?)$!D', $ratio, $match) === 1 &&
+			(float)$match[2] > 0.0
+		) {
+			$number = (float)$match[1] / (float)$match[2];
+		}
+
+		if (
+			$number === false ||
+			$ratio === true ||
+			$number < 0.0 ||
+			is_finite($number) === false
+		) {
+			static::error('ratio', $ratio);
+		}
+
+		return $number > 0.0 ? $number : null;
+	}
+
+	/**
 	 * The same options in another format
 	 */
 	public function to(Format $format): static
@@ -137,6 +173,7 @@ final readonly class Options extends Defaults
 		return new static(
 			width:     $this->width,
 			height:    $this->height,
+			ratio:     $this->ratio,
 			crop:      $this->crop,
 			blur:      $this->blur,
 			grayscale: $this->grayscale,
@@ -155,6 +192,7 @@ final readonly class Options extends Defaults
 			...parent::toArray(),
 			'width'     => $this->width,
 			'height'    => $this->height,
+			'ratio'     => $this->ratio,
 			'crop'      => $this->crop,
 			'blur'      => $this->blur,
 			'grayscale' => $this->grayscale === true ? true : null,

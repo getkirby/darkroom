@@ -26,6 +26,8 @@ class KeyTest extends TestCase
 			'crop left'        => [[...$square, 'crop' => 'left'], '300x300-crop0-0-800-800-q85'],
 			'same crop'        => [[...$square, 'crop' => '10% 50%'], '300x300-crop0-0-800-800-q85'],
 			'crop, same ratio' => [['width' => 600, 'height' => 400, 'crop' => true], '600x400-q85'],
+			'ratio'            => [['width' => 600, 'ratio' => 2], '600x300-crop0-100-1200-600-q85'],
+			'ratio, its own'   => [['width' => 600, 'ratio' => '3/2'], '600x400-q85'],
 			'filters'          => [
 				['width' => 300, 'blur' => 5, 'grayscale' => true, 'sharpen' => 25],
 				'300x200-blur5-sharpen25-grayscale-q85'

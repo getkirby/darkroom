@@ -23,6 +23,7 @@ class OptionsTest extends TestCase
 
 		$this->assertNull($options->width);
 		$this->assertNull($options->height);
+		$this->assertNull($options->ratio);
 		$this->assertNull($options->crop);
 		$this->assertNull($options->blur);
 		$this->assertFalse($options->grayscale);
@@ -84,8 +85,8 @@ class OptionsTest extends TestCase
 
 	public static function fromProvider(): array
 	{
-		$keys    = ['width', 'height', 'crop', 'blur', 'grayscale', 'sharpen', 'quality', 'format'];
-		$numbers = ['width', 'height', 'blur', 'sharpen', 'quality'];
+		$keys    = ['width', 'height', 'ratio', 'crop', 'blur', 'grayscale', 'sharpen', 'quality', 'format'];
+		$numbers = ['width', 'height', 'ratio', 'blur', 'sharpen', 'quality'];
 
 		return [
 			'nothing' => [[], []],
@@ -155,6 +156,13 @@ class OptionsTest extends TestCase
 				['width' => 1, 'height' => 1, 'blur' => 1, 'sharpen' => 1, 'quality' => 1]
 			],
 			'large size' => [['width' => 100000], ['width' => 100000]],
+
+			'ratio'          => [['ratio' => 1.5], ['ratio' => 1.5]],
+			'ratio whole'    => [['ratio' => 2], ['ratio' => 2.0]],
+			'ratio "1.5"'    => [['ratio' => '1.5'], ['ratio' => 1.5]],
+			'ratio "3/2"'    => [['ratio' => '3/2'], ['ratio' => 1.5]],
+			'ratio "1/2.5"'  => [['ratio' => '1/2.5'], ['ratio' => 0.4]],
+			'ratio "0/2"'    => [['ratio' => '0/2'], []],
 
 			'crop true'    => [['crop' => true], ['crop' => 'center']],
 			'blur true'    => [['blur' => true], ['blur' => 10]],
@@ -261,6 +269,13 @@ class OptionsTest extends TestCase
 			'height, float' => [['height' => 1.5], 'Invalid height: 1.5'],
 			'height, "1.5"' => [['height' => '1.5'], "Invalid height: '1.5'"],
 
+			'ratio, text'     => [['ratio' => 'wide'], "Invalid ratio: 'wide'"],
+			'ratio, colon'    => [['ratio' => '3:2'], "Invalid ratio: '3:2'"],
+			'ratio, "3/0"'    => [['ratio' => '3/0'], "Invalid ratio: '3/0'"],
+			'ratio, negative' => [['ratio' => -1.5], 'Invalid ratio: -1.5'],
+			'ratio, true'     => [['ratio' => true], 'Invalid ratio: true'],
+			'ratio, array'    => [['ratio' => [3, 2]], 'Invalid ratio: array'],
+
 			'blur, text'     => [['blur' => 'x'], "Invalid blur: 'x'"],
 			'blur, negative' => [['blur' => -1], 'Invalid blur: -1'],
 
@@ -333,6 +348,7 @@ class OptionsTest extends TestCase
 	{
 		$options = Options::from([
 			'width'  => 300,
+			'ratio'  => '16/9',
 			'crop'   => 'top',
 			'format' => 'jpg',
 			'strip'  => ['location'],
@@ -354,6 +370,7 @@ class OptionsTest extends TestCase
 		$options = new Options(
 			width:     300,
 			height:    200,
+			ratio:     1.5,
 			crop:      'top left',
 			blur:      5,
 			grayscale: true,
@@ -374,6 +391,7 @@ class OptionsTest extends TestCase
 			'strip'     => ['camera'],
 			'width'     => 300,
 			'height'    => 200,
+			'ratio'     => 1.5,
 			'crop'      => 'top left',
 			'blur'      => 5,
 			'grayscale' => true,
