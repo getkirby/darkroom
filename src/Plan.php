@@ -39,6 +39,12 @@ final readonly class Plan
 		Size $original
 	): array {
 		if ($options->crop instanceof Rect) {
+			if ($options->ratio !== null) {
+				throw new InvalidArgumentException(
+					message: 'Either a part or a ratio, not both'
+				);
+			}
+
 			$crop = static::part($options->crop, $original);
 			$size = new Size($crop->width, $crop->height);
 
@@ -63,11 +69,30 @@ final readonly class Plan
 		}
 
 		$focus = $options->focus();
+		$ratio = $options->ratio;
 
-		if ($focus === null) {
+		if ($focus === null && $ratio === null) {
 			return [
 				new Rect(0, 0, $original->width, $original->height),
 				$original->fit($options->width, $options->height)
+			];
+		}
+
+		$focus ??= Gravity::Center->focus();
+
+		// from the original, so every size of a ratio cuts the same part
+		if ($ratio !== null) {
+			$area = static::shape($ratio, $original->width, $original->height);
+			$crop = $focus->place($area, $original);
+			$size = $area;
+
+			if ($options->width !== null || $options->height !== null) {
+				$size = static::shape($ratio, $options->width, $options->height);
+			}
+
+			return [
+				$crop,
+				$size->fit($crop->width, $crop->height)
 			];
 		}
 
@@ -253,6 +278,24 @@ final readonly class Plan
 		);
 
 		return $this->orientation->apply($scale);
+	}
+
+	/**
+	 * The largest size of the ratio in the box
+	 * of the sides, of which one may be open
+	 */
+	protected static function shape(
+		float $ratio,
+		int|null $width,
+		int|null $height
+	): Size {
+		$wide = (float)($width ?? PHP_INT_MAX);
+		$tall = (float)($height ?? PHP_INT_MAX);
+
+		return new Size(
+			max(1, (int)round(min($wide, $tall * $ratio))),
+			max(1, (int)round(min($tall, $wide / $ratio)))
+		);
 	}
 
 	public function size(): Size

@@ -410,6 +410,57 @@ class PlanTest extends TestCase
 		$this->assertEquals(new Rect(0, 0, 30, 40), $plan->region($loaded));
 	}
 
+	public static function forRatioProvider(): array
+	{
+		return [
+			'width'           => [[1200, 800], [600, null, 2.0], [600, 300], [0, 100, 1200, 600]],
+			'height'          => [[1200, 800], [null, 300, 2.0], [600, 300], [0, 100, 1200, 600]],
+			'no side'         => [[1200, 800], [null, null, 2.0], [1200, 600], [0, 100, 1200, 600]],
+			'tall'            => [[1200, 800], [200, null, 0.5], [200, 400], [400, 0, 400, 800]],
+			'box, width'      => [[1200, 800], [600, 600, 2.0], [600, 300], [0, 100, 1200, 600]],
+			'box, height'     => [[1200, 800], [600, 200, 2.0], [400, 200], [0, 100, 1200, 600]],
+			'own ratio'       => [[1200, 800], [600, null, 1.5], [600, 400], [0, 0, 1200, 800]],
+			'larger'          => [[1200, 800], [3000, null, 2.0], [1200, 600], [0, 100, 1200, 600]],
+			'top'             => [[1200, 800], [600, null, 2.0, 'top'], [600, 300], [0, 0, 1200, 600]],
+			'focus'           => [[1200, 800], [200, null, 0.5, '100% 50%'], [200, 400], [800, 0, 400, 800]],
+			'never thinner'   => [[1200, 800], [10, null, 100.0], [10, 1], [0, 394, 1200, 12]],
+			'the same part'   => [[1000, 1000], [100, null, 16 / 9], [100, 56], [0, 219, 1000, 563]],
+			'at another size' => [[1000, 1000], [333, null, 16 / 9], [333, 187], [0, 219, 1000, 563]],
+		];
+	}
+
+	#[DataProvider('forRatioProvider')]
+	public function testForRatio(
+		array $source,
+		array $options,
+		array $size,
+		array $region
+	): void {
+		$source  = $this->source(...$source);
+		$options = new Options(
+			width:  $options[0],
+			height: $options[1],
+			ratio:  $options[2],
+			crop:   $options[3] ?? null
+		);
+
+		$plan = Plan::for($source, $options);
+
+		$this->assertEquals(new Size(...$size), $plan->size());
+		$this->assertEquals(new Rect(...$region), $plan->region());
+	}
+
+	public function testForRatioWithPart(): void
+	{
+		$source  = $this->source(1200, 800);
+		$options = new Options(ratio: 2.0, crop: new Rect(0, 0, 600, 400));
+
+		$this->expectException(InvalidArgumentException::class);
+		$this->expectExceptionMessage('Either a part or a ratio, not both');
+
+		Plan::for($source, $options);
+	}
+
 	public static function forResizeProvider(): array
 	{
 		return [
