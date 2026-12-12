@@ -349,7 +349,7 @@ class GdTest extends DriverTestCase
 	{
 		$source = new Source(static::FIXTURES . '/png/plain.png');
 		$options  = Options::from(['width' => 10]);
-		$plan   = Plan::for($source, $options, driver: $this->driver);
+		$plan   = Plan::for($source, $options);
 		$file   = $this->file('directory');
 
 		mkdir($file);

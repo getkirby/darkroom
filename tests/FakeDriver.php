@@ -5,6 +5,7 @@ namespace Darkroom\Tests;
 use Closure;
 use Darkroom\Driver;
 use Darkroom\Format;
+use Darkroom\Orientation;
 use Darkroom\Plan;
 use Darkroom\Source;
 
@@ -13,6 +14,11 @@ final class FakeDriver extends Driver
 	public array $files = [];
 	public array $plans = [];
 	public array $runs = [];
+
+	public function animated(Plan $plan): bool
+	{
+		return parent::animated($plan);
+	}
 
 	protected function animates(Format $format): bool
 	{
@@ -54,6 +60,11 @@ final class FakeDriver extends Driver
 	public function isAvailable(): bool
 	{
 		return $this->settings['available'];
+	}
+
+	public function orientation(Plan $plan): Orientation
+	{
+		return parent::orientation($plan);
 	}
 
 	public function orients(Source $source): bool

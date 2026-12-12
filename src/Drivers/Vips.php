@@ -131,11 +131,12 @@ final class Vips extends Driver
 	/**
 	 * Crops, orients and filters each frame of the stack
 	 */
-	protected static function frames(Image $image, Plan $plan): Image
+	protected function frames(Image $image, Plan $plan): Image
 	{
-		$scale  = $plan->scale();
-		$region = $plan->region($scale);
-		$frames = [];
+		$orientation = $this->orientation($plan);
+		$scale       = $plan->scale($orientation);
+		$region      = $plan->region($scale, $orientation);
+		$frames      = [];
 
 		// frames are stacked, each as high as the scale
 		for (
@@ -144,7 +145,7 @@ final class Vips extends Driver
 			$top += $scale->height
 		) {
 			$frame = $image->crop($region->x, $top + $region->y, $region->width, $region->height);
-			$frame = static::orient($frame, $plan->orientation);
+			$frame = static::orient($frame, $orientation);
 			$frame = static::filter($frame, $plan);
 
 			$frames[] = $frame;
@@ -233,7 +234,7 @@ final class Vips extends Driver
 	protected function load(Plan $plan): Image
 	{
 		$file   = $plan->source->file;
-		$scale  = $plan->scale();
+		$scale  = $plan->scale($this->orientation($plan));
 		$header = Image::newFromFile($file);
 		$pages  = $this->pages($plan, $header);
 
@@ -334,7 +335,7 @@ final class Vips extends Driver
 	{
 		/** @var int|null $limit */
 		$limit  = $this->settings['limit'];
-		$timed  = $plan->frames === true ? static::timed($header) : 0;
+		$timed  = $this->animated($plan) === true ? static::timed($header) : 0;
 		$pages  = max(1, $timed);
 		$pixels = $header->width * $header->height;
 
@@ -384,7 +385,7 @@ final class Vips extends Driver
 
 		try {
 			$image = $this->load($plan);
-			$image = static::frames($image, $plan);
+			$image = $this->frames($image, $plan);
 
 			$this->save($image, $plan, $file);
 		} catch (VipsException $exception) {

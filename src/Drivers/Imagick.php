@@ -72,11 +72,11 @@ final class Imagick extends Driver
 		}
 	}
 
-	protected static function decode(Plan $plan): Image
+	protected function decode(Plan $plan): Image
 	{
 		$size  = $plan->jpegSize();
 		$name  = static::name($plan->source->format());
-		$scene = $plan->frames === true ? '' : '[0]';
+		$scene = $this->animated($plan) === true ? '' : '[0]';
 		$image = new Image();
 
 		$image->setOption('jpeg:size', $size->width . 'x' . $size->height);
@@ -132,7 +132,7 @@ final class Imagick extends Driver
 		];
 	}
 
-	protected static function encode(
+	protected function encode(
 		Image $image,
 		Plan $plan,
 		string $file
@@ -140,8 +140,8 @@ final class Imagick extends Driver
 		// GIF stores only what changes, other encoders need whole frames;
 		// unchanged pixels turn transparent, so their dithering doesn't shimmer
 		if (
-			$plan->frames === true &&
-			$plan->format === Format::Gif
+			$plan->format === Format::Gif &&
+			$this->animated($plan) === true
 		) {
 			$image = $image->optimizeImageLayers();
 			$image->optimizeImageTransparency();
@@ -238,13 +238,14 @@ final class Imagick extends Driver
 
 	protected function frame(Image $frame, Plan $plan): void
 	{
-		$resample = $plan->resample();
-		$decoded  = new Size(
+		$orientation = $this->orientation($plan);
+		$resample    = $plan->resample($orientation);
+		$decoded     = new Size(
 			width:  $frame->getImageWidth(),
 			height: $frame->getImageHeight()
 		);
 
-		$region = $plan->region($decoded);
+		$region = $plan->region($decoded, $orientation);
 
 		// cropping copies even the whole frame
 		if (
@@ -276,7 +277,7 @@ final class Imagick extends Driver
 			static::cmyk($frame);
 		}
 
-		static::orient($frame, $plan->orientation);
+		static::orient($frame, $orientation);
 		static::filter($frame, $plan);
 		static::strip($frame);
 	}
@@ -426,13 +427,13 @@ final class Imagick extends Driver
 		}
 
 		try {
-			$image = static::decode($plan);
+			$image = $this->decode($plan);
 
 			foreach ($image as $frame) {
 				$this->frame($frame, $plan);
 			}
 
-			static::encode($image, $plan, $file);
+			$this->encode($image, $plan, $file);
 		} catch (ImagickException $exception) {
 			$message = 'ImageMagick failed on ' . $plan->source->file . ': ' . $exception->getMessage();
 
