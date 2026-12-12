@@ -148,7 +148,7 @@ $darkroom = new Darkroom(
 | [`imagick`](src/Drivers/Imagick.php) | `ext-imagick`, ImageMagick 6.9.10 or 7.0.8 or newer | Animations, color profiles and CMYK |
 | [`vips`](src/Drivers/Vips.php) | libvips 8.15 or newer, `ext-ffi`, `jcupitt/vips` | Speed and memory on large images |
 
-`drivers` takes aliases, class names or [`Darkroom\Driver`](src/Driver.php) instances, by default `['imagick', 'gd', 'vips']`. Each thumb goes to the first available one that reads the source and writes the format. One that can't animate the format writes the first frame. libvips and ImageMagick (16-bit builds) keep HDR sources (PQ or HLG) as HDR in PNG, AVIF and HEIC thumbs and tone-map them to SDR in other formats, as browsers show them on standard screens; GD refuses them. Phone photos with a gain map are thumbed from their SDR image.
+`drivers` takes aliases, class names or [`Darkroom\Driver`](src/Driver.php) instances, by default `['imagick', 'gd', 'vips']`. Each thumb goes to the first available one that reads the source and writes the format. One that can't animate the format writes the first frame. libvips and ImageMagick (16-bit builds) keep HDR sources (PQ or HLG) as HDR in PNG, AVIF and HEIC thumbs and tone-map them to SDR in other formats, as browsers show them on standard screens; GD refuses them. JPEG thumbs of JPEG photos keep their gain map, scaled along; other thumbs show the photo's SDR image.
 
 
 <details>
