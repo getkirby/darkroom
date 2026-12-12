@@ -181,8 +181,7 @@ final readonly class Options extends Defaults
 			quality:   $this->quality,
 			format:    $format,
 			interlace: $this->interlace,
-			strip:     $this->strip,
-			other:     $this->other
+			strip:     $this->strip
 		);
 	}
 
