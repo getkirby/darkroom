@@ -164,6 +164,35 @@ abstract class DriverTestCase extends TestCase
 		return $image->getNumberImages();
 	}
 
+	/**
+	 * Whether the image is bright at the center of each cell of a grid
+	 *
+	 * @return list<bool>
+	 */
+	protected static function glows(
+		string $data,
+		int $grid,
+		float $threshold
+	): array {
+		$image = new Imagick();
+		$image->readImageBlob($data);
+
+		$width  = $image->getImageWidth();
+		$height = $image->getImageHeight();
+		$cells  = [];
+
+		for ($row = 0; $row < $grid; $row++) {
+			for ($column = 0; $column < $grid; $column++) {
+				$x       = (int)(($column + 0.5) * $width / $grid);
+				$y       = (int)(($row + 0.5) * $height / $grid);
+				$color   = $image->getImagePixelColor($x, $y);
+				$cells[] = $color->getColorValue(Imagick::COLOR_RED) > $threshold;
+			}
+		}
+
+		return $cells;
+	}
+
 	protected static function grey(
 		int $width,
 		int $height,
@@ -558,15 +587,28 @@ abstract class DriverTestCase extends TestCase
 		$this->assertSame($expected, $actual);
 	}
 
-	public function testProcessDepth(): void
+	public static function processDepthProvider(): array
 	{
-		$file = $this->file('thumb.png');
+		return [
+			'png'  => ['png'],
+			'avif' => ['avif'],
+			'heic' => ['heic'],
+		];
+	}
+
+	#[DataProvider('processDepthProvider')]
+	public function testProcessDepth(string $extension): void
+	{
+		$file = $this->file('thumb.' . $extension);
 
 		$this->process('png/16-bit.png', $file, static::OPTIONS);
 
-		$info = getimagesize($file);
+		$this->readable($file);
 
-		$this->assertSame(8, $info['bits']);
+		$image = new Imagick($file);
+
+		// more bits only make SDR thumbs larger
+		$this->assertSame(8, $image->getImageDepth());
 	}
 
 	/**
@@ -717,6 +759,83 @@ abstract class DriverTestCase extends TestCase
 		}
 	}
 
+	public static function processGainmapProvider(): array
+	{
+		return [
+			'whole'  => [Orientation::None, ['width' => 64], 4],
+			'turned' => [Orientation::Rotate90, ['width' => 32], 4],
+			'part'   => [Orientation::None, ['crop' => new Rect(16, 8, 48, 24)], 3],
+		];
+	}
+
+	/**
+	 * `vips black black.v 64 32`, `vips linear black.v grey.v 1 0.2`,
+	 * `vips draw_rect grey.v 4 0 0 32 16 --fill`,
+	 * `vips bandjoin "grey.v grey.v grey.v" rgb.v` and
+	 * `vips copy rgb.v gainmap-quadrant.jpg --interpretation scrgb` (libvips 8.18)
+	 */
+	#[DataProvider('processGainmapProvider')]
+	public function testProcessGainmap(
+		Orientation $orientation,
+		array $options,
+		int $grid
+	): void {
+		$fixture  = file_get_contents(static::FIXTURES . '/gainmap-quadrant.jpg');
+		$app1     = static::app1($orientation->value);
+		$source   = $this->file('source.jpg', substr_replace($fixture, $app1, 2, 0));
+		$file     = $this->file('thumb.jpg');
+		$darkroom = new Darkroom([$this->driver]);
+
+		$darkroom->process($source, $file, $options);
+
+		$this->readable($file);
+
+		$data  = file_get_contents($file);
+		$map   = static::secondary($data);
+		$size  = getimagesizefromstring($data);
+		$small = getimagesizefromstring($map);
+		$iso   = "urn:iso:std:iso:ts:21496:-1\0";
+		$image = new Imagick();
+
+		$image->readImageBlob($map);
+
+		$range   = $image->getImageChannelRange(Imagick::CHANNEL_RED);
+		$quantum = Imagick::getQuantumRange()['quantumRangeLong'];
+
+		// the bright quarter lies at the same place in both
+		$base = static::glows($data, $grid, 0.67);
+		$gain = static::glows($map, $grid, 0.23);
+
+		$this->assertSame($base, $gain);
+		$this->assertContains(true, $base);
+		$this->assertContains(false, $base);
+		$this->assertSame([intdiv($size[0], 2), intdiv($size[1], 2)], [$small[0], $small[1]]);
+		$this->assertStringContainsString($iso . "\0\0\0\0", $data);
+		$this->assertStringContainsString($iso, $map);
+
+		// the gains as they were, with the profile that describes them
+		$this->assertEqualsWithDelta(0.41, $range['maxima'] / $quantum, 0.05);
+		$this->assertSame(1, substr_count($map, 'ICC_PROFILE'));
+	}
+
+	public function testProcessGainmapFormat(): void
+	{
+		$file     = $this->file('thumb.webp');
+		$darkroom = new Darkroom([$this->driver]);
+		$source   = static::FIXTURES . '/gainmap-quadrant.jpg';
+
+		if ($this->driver->canWrite(Format::Webp) === false) {
+			$this->skip('Can\'t write webp', $this->driver, Format::Webp);
+		}
+
+		$darkroom->process($source, $file, ['width' => 32]);
+
+		$data = file_get_contents($file);
+
+		$this->assertStringNotContainsString('hdr-gain-map', $data);
+		$this->assertSame(1, substr_count($data, 'RIFF'));
+	}
+
 	public function testProcessGifAlpha(): void
 	{
 		$file     = $this->file('thumb.gif');
@@ -796,6 +915,146 @@ abstract class DriverTestCase extends TestCase
 		$output = new Source($file);
 
 		$this->assertEquals($plan->size(), $output->size());
+	}
+
+	/**
+	 * PQ gray at 0, 100, 203, 500, 1000 and 4000 cd/m² with a peak of 1000 cd/m²;
+	 * HLG gray at 0.5, 0.75 and 1, an orange, and the orange half transparent
+	 */
+	public static function processHdrProvider(): array
+	{
+		$pq = [
+			[0, 0, 0, 0],
+			[136, 136, 136, 0],
+			[188, 188, 188, 0],
+			[232, 232, 232, 0],
+			[255, 255, 255, 0],
+			[255, 255, 255, 0],
+		];
+
+		$hlg = [
+			[99, 99, 99, 0],
+			[188, 188, 188, 0],
+			[255, 255, 255, 0],
+			[255, 38, 8, 0],
+			[255, 38, 8, 63],
+		];
+
+		return [
+			'pq'  => ['png/pq.png', $pq],
+			'hlg' => ['png/hlg.png', $hlg],
+		];
+	}
+
+	#[DataProvider('processHdrProvider')]
+	public function testProcessHdr(string $fixture, array $colors): void
+	{
+		$file  = $this->file('thumb.webp');
+		$width = 12 * count($colors);
+
+		$this->process($fixture, $file, ['width' => $width, 'quality' => 100]);
+
+		$image  = $this->image($file);
+		$actual = [];
+
+		foreach (array_keys($colors) as $patch) {
+			$color    = imagecolorat($image, 12 * $patch + 6, 6);
+			$actual[] = [...static::rgb($color), $color >> 24 & 0x7F];
+		}
+
+		// as browsers and macOS show them on SDR screens
+		$this->assertEqualsWithDelta($colors, $actual, 2);
+	}
+
+	public static function processHdrKeepProvider(): array
+	{
+		return [
+			'png'  => ['png', 16],
+			'avif' => ['avif', 10],
+			'heic' => ['heic', 10],
+		];
+	}
+
+	#[DataProvider('processHdrKeepProvider')]
+	public function testProcessHdrKeep(string $extension, int $depth): void
+	{
+		$file = $this->file('thumb.' . $extension);
+
+		$this->process('png/pq.png', $file, ['width' => 72], ['strip' => false]);
+
+		$this->readable($file);
+
+		$output = new Source($file);
+		$image  = new Imagick($file);
+		$values = [];
+
+		for ($patch = 0; $patch < 6; $patch++) {
+			$color    = $image->getImagePixelColor(12 * $patch + 6, 6);
+			$values[] = $color->getColorValue(Imagick::COLOR_RED);
+		}
+
+		// the PQ signal of 0, 100, 203, 500, 1000 and 4000 cd/m²,
+		// with its code points and peak instead of a profile
+		$this->assertEqualsWithDelta([0, 0.5081, 0.5807, 0.6765, 0.7518, 0.9026], $values, 0.005);
+		$this->assertSame([9, 16], array_slice($output->cicp(), 0, 2));
+		$this->assertSame(1000.0, $output->peak());
+		$this->assertSame('', $output->icc());
+		$this->assertSame($depth, $image->getImageDepth());
+	}
+
+	public static function processHdrKeepAlphaProvider(): array
+	{
+		return [
+			'png'  => ['png'],
+			'avif' => ['avif'],
+		];
+	}
+
+	#[DataProvider('processHdrKeepAlphaProvider')]
+	public function testProcessHdrKeepAlpha(string $extension): void
+	{
+		$file = $this->file('thumb.' . $extension);
+
+		$this->process('png/hlg.png', $file, ['width' => 60]);
+
+		$this->readable($file);
+
+		$output = new Source($file);
+		$image  = new Imagick($file);
+		$color  = $image->getImagePixelColor(54, 6);
+		$values = array_map(
+			fn (int $channel): float => $color->getColorValue($channel),
+			[Imagick::COLOR_RED, Imagick::COLOR_GREEN, Imagick::COLOR_BLUE, Imagick::COLOR_ALPHA]
+		);
+
+		// the half transparent orange's HLG signal
+		$this->assertEqualsWithDelta([1.0, 0.6, 0.3, 0.5], $values, 0.01);
+		$this->assertSame([9, 18], array_slice($output->cicp(), 0, 2));
+		$this->assertNull($output->peak());
+	}
+
+	public static function processHdrToneProvider(): array
+	{
+		return [
+			'jpeg'    => ['jpg'],
+			'webp'    => ['webp'],
+			'jpeg xl' => ['jxl'],
+		];
+	}
+
+	#[DataProvider('processHdrToneProvider')]
+	public function testProcessHdrTone(string $extension): void
+	{
+		$file = $this->file('thumb.' . $extension);
+		$p3   = file_get_contents(static::FIXTURES . '/p3.icc');
+
+		$this->process('png/hlg.png', $file, static::OPTIONS, ['strip' => false]);
+
+		$output = new Source($file);
+
+		// SDR, without the profile that came with the signal
+		$this->assertFalse($output->isHdr());
+		$this->assertNotSame($p3, $output->icc());
 	}
 
 	public static function processInterlaceProvider(): array

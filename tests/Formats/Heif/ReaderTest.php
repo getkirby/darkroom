@@ -388,6 +388,49 @@ class ReaderTest extends HeifTestCase
 		$this->assertSame('', self::profile($broken));
 	}
 
+	public static function peakProvider(): array
+	{
+		$clli = self::box('clli', pack('nn', 1000, 400));
+		$mdcv = self::box('mdcv', str_repeat("\0", 16) . pack('NN', 40_000_000, 50));
+		$zero = self::box('clli', pack('nn', 0, 0));
+		$cut  = self::box('clli', "\1");
+		$part = self::box('mdcv', str_repeat("\0", 18));
+
+		return [
+			'content'         => [[$clli], 1000.0],
+			'display'         => [[$mdcv], 4000.0],
+			'content first'   => [[$mdcv, $clli], 1000.0],
+			'unknown content' => [[$zero, $mdcv], 4000.0],
+			'cut off'         => [[$cut, $part], null],
+			'none'            => [[], null],
+		];
+	}
+
+	#[DataProvider('peakProvider')]
+	public function testPeak(array $properties, float|null $peak): void
+	{
+		$data = self::primary(...$properties);
+
+		$this->assertSame($peak, self::peak($data));
+	}
+
+	public function testPeakItems(): void
+	{
+		$ispe = self::ispe();
+		$clli = self::box('clli', pack('nn', 1000, 400));
+		$ipco = self::ipco($ispe, $clli);
+		$ipma = self::ipma([1 => [1], 2 => [1, 2]]);
+		$iprp = self::iprp($ipco, $ipma);
+
+		$first  = self::pitm(1);
+		$second = self::pitm(2);
+		$other  = self::heif($first, $iprp);
+		$own    = self::heif($second, $iprp);
+
+		$this->assertNull(self::peak($other));
+		$this->assertSame(1000.0, self::peak($own));
+	}
+
 	public static function readProvider(): array
 	{
 		return [

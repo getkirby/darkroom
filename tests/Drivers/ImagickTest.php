@@ -143,6 +143,15 @@ class ImagickTest extends DriverTestCase
 		$this->assertSame($decodes, $this->driver->canRead($format));
 	}
 
+	public function testCanReadSourceHdr(): void
+	{
+		$source = new Source(static::FIXTURES . '/png/pq.png');
+		$depth  = Image::getQuantumDepth()['quantumDepthLong'];
+
+		// fewer bits would band the signal
+		$this->assertSame($depth >= 16, $this->driver->canRead($source));
+	}
+
 	#[DataProvider('canReadProvider')]
 	public function testCanWrite(Format $format): void
 	{

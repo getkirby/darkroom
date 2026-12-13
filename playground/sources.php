@@ -85,6 +85,21 @@ return [
 		'made'   => 'The card at 600×400, -colorspace CMYK -quality 85',
 		'groups' => ['resize', 'formats'],
 	],
+	'pq.avif' => [
+		'text'   => 'HDR with the PQ transfer in Rec. 2020: AVIF, HEIC and PNG keep it, ' .
+			'other formats tone-map it to SDR.',
+		'made'   => '"seine_hdr_rec2020.avif" from libavif\'s test data, BSD-2-Clause, ' .
+			'github.com/AOMediaCodec/libavif',
+		'groups' => ['crop', 'formats'],
+	],
+	'gainmap.jpg' => [
+		'text'   => 'A phone photo with an HDR gain map: JPEG thumbs keep it, ' .
+			'other formats show the SDR image.',
+		'made'   => '"Ultra_HDR_Samples_Originals_01" by Mishaal Rahman, CC BY 4.0, ' .
+			'github.com/MishaalRahmanGH/Ultra_HDR_Samples; taken down to 1600 px by Darkroom with vips, ' .
+			'its gain map kept, quality 92',
+		'groups' => ['crop', 'formats'],
+	],
 	'alpha.png' => [
 		'text'   => 'A soft shadow and a fading band on transparency; ' .
 			'formats without alpha fill it.',

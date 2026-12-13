@@ -112,6 +112,9 @@ class VipsTest extends DriverTestCase
 			'png'           => ['png/plain.png', true],
 			'heic sequence' => ['heif/animated.heic', true],
 			'apng'          => ['png/animated.png', true],
+			'pq'            => ['png/pq.png', true],
+			'hlg'           => ['png/hlg.png', true],
+			'avif, pq'      => ['heif/hdr.avif', true],
 		];
 	}
 

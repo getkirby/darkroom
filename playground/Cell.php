@@ -85,6 +85,7 @@ final class Cell
 			'format'      => $format?->extension(),
 			'size'        => static::size($source->size()),
 			'orientation' => $source->orientation()->value,
+			'hdr'         => static::hdr($source),
 			'animated'    => $source->isAnimated(),
 			'frames'      => static::frames($file),
 			'bytes'       => filesize($file),
@@ -127,6 +128,18 @@ final class Cell
 	}
 
 	/**
+	 * The HDR a file carries beyond its SDR image
+	 */
+	protected static function hdr(Source $source): string|null
+	{
+		return match (true) {
+			$source->isHdr() === true => 'hdr',
+			$source->gainmap() !== '' => 'gain map',
+			default                   => null
+		};
+	}
+
+	/**
 	 * What the output differs in from the plan
 	 */
 	protected function issues(array $plan, array $output): array
@@ -165,6 +178,10 @@ final class Cell
 			$output['frames'] !== $source
 		) {
 			$issues[] = $output['frames'] . ' of ' . $source . ' frames';
+		}
+
+		if ($output['hdr'] !== $plan['hdr']) {
+			$issues[] = 'is ' . ($output['hdr'] ?? 'sdr') . ', planned ' . ($plan['hdr'] ?? 'sdr');
 		}
 
 		if ($output['orientation'] !== Orientation::None->value) {
@@ -236,11 +253,17 @@ final class Cell
 		Darkroom|null $darkroom = null
 	): array {
 		$driver = $darkroom?->driver($plan->source, $plan->format);
+		$map    = $plan->format === Format::Jpeg ? $plan->source->gainmap() : '';
 
 		return [
 			'size'   => static::size($plan->size()),
 			'format' => $plan->format->extension(),
 			'frames' => $plan->source->isAnimated() === true && $driver?->canAnimate($plan->format) === true,
+			'hdr'    => match (true) {
+				$plan->isHdr() === true => 'hdr',
+				$map !== ''             => 'gain map',
+				default                 => null
+			},
 		];
 	}
 

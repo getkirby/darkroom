@@ -136,6 +136,43 @@ class ReaderTest extends PngTestCase
 		$this->assertTruncated($data);
 	}
 
+	public static function peakProvider(): array
+	{
+		$idat = self::chunk('IDAT');
+		$clli = self::chunk('cLLI', pack('NN', 10_000_000, 2_030_000));
+		$mdcv = self::chunk('mDCV', str_repeat("\0", 16) . pack('NN', 40_000_000, 50));
+		$zero = self::chunk('cLLI', pack('NN', 0, 0));
+		$cut  = self::chunk('cLLI', pack('n', 1));
+		$part = self::chunk('mDCV', str_repeat("\0", 18));
+
+		return [
+			'content'         => [[$clli], 1000.0],
+			'display'         => [[$mdcv], 4000.0],
+			'content first'   => [[$mdcv, $clli], 1000.0],
+			'unknown content' => [[$zero, $mdcv], 4000.0],
+			'cut off'         => [[$cut, $part], null],
+			'after the image' => [[$idat, $clli], null],
+			'none'            => [[], null],
+		];
+	}
+
+	#[DataProvider('peakProvider')]
+	public function testPeak(array $chunks, float|null $peak): void
+	{
+		$ihdr = self::ihdr(30, 20);
+		$data = self::png($ihdr, ...$chunks);
+
+		$this->assertSame($peak, self::peak($data));
+	}
+
+	public function testPeakFixture(): void
+	{
+		$data = self::fixture('png/pq.png');
+
+		$this->assertSame(1000.0, self::peak($data));
+		$this->assertTruncated($data);
+	}
+
 	public static function readProvider(): array
 	{
 		return [

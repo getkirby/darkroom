@@ -3,6 +3,7 @@
 namespace Darkroom\Tests\Formats\Png;
 
 use Darkroom\Containers\Bytes;
+use Darkroom\Format;
 use Darkroom\Formats\Jpeg\Reader as Jpeg;
 use Darkroom\Formats\Png\Writer;
 use Darkroom\Meta\Exif;
@@ -13,6 +14,44 @@ use PHPUnit\Framework\Attributes\DataProvider;
 #[CoversClass(Writer::class)]
 class WriterTest extends PngTestCase
 {
+	public function testSignal(): void
+	{
+		$ihdr   = self::ihdr(30, 20);
+		$iccp   = self::chunk('iCCP', "icc\0\0" . gzcompress('profile'));
+		$gama   = self::chunk('gAMA', pack('N', 45455));
+		$chrm   = self::chunk('cHRM', str_repeat("\0", 32));
+		$srgb   = self::chunk('sRGB', "\0");
+		$old    = self::chunk('cICP', "\x01\x0D\x00\x01");
+		$mdcv   = self::chunk('mDCV', str_repeat("\0", 24));
+		$phys   = self::chunk('pHYs', pack('NNC', 2835, 2835, 1));
+		$idat   = self::chunk('IDAT', 'pixels');
+		$iend   = self::chunk('IEND');
+		$cicp   = self::chunk('cICP', "\x09\x10\x00\x01");
+		$clli   = self::chunk('cLLI', pack('NN', 7_030_000, 0));
+		$data   = self::png($ihdr, $iccp, $gama, $chrm, $srgb, $old, $mdcv, $phys, $idat, $iend);
+
+		$signal = Writer::signal($data, Format::Png, [9, 16, 9, 1], 703.0);
+		$plain  = Writer::signal($data, Format::Png, [9, 18, 9, 1], null);
+
+		// RGB takes no matrix in PNG, and the chunks that describe colors go
+		$expected = self::png($ihdr, $cicp, $clli, $phys, $idat, $iend);
+
+		$this->assertSame($expected, $signal);
+		$this->assertSame([9, 18, 0, 1], self::cicp($plain));
+		$this->assertNull(self::peak($plain));
+	}
+
+	public function testSignalFixture(): void
+	{
+		$data = self::fixture('png/pq.png');
+
+		$signal = Writer::signal($data, Format::Png, [1, 18, 0, 1], 500.0);
+
+		$this->assertSame([1, 18, 0, 1], self::cicp($signal));
+		$this->assertSame(500.0, self::peak($signal));
+		$this->assertSame(strlen($data), strlen($signal));
+	}
+
 	public function testStrip(): void
 	{
 		$apple      = self::chunk('CgBI', "\x50\0\x20\x06");

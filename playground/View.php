@@ -95,6 +95,7 @@ final class View
 			$facts['format'] ?? 'no image',
 			implode('×', $facts['size']),
 			$facts['orientation'] === 1 ? null : 'orientation ' . $facts['orientation'],
+			$facts['hdr'],
 			$facts['animated'] === true ? $frames : null,
 			static::bytes($facts['bytes']),
 		]));

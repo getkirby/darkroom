@@ -205,4 +205,23 @@ class WriterTest extends FormatTestCase
 		$this->assertSame('VP8 ', substr($lossy, 12, 4));
 		$this->assertSame("\x20\0\0\0\x1D\0\0\x13\0\0", substr($embedded, 20, 10));
 	}
+
+	public function testHdr(): void
+	{
+		$formats = array_filter(
+			Format::cases(),
+			fn (Format $format): bool => Writer::for($format)::HDR
+		);
+
+		$this->assertSame([Format::Avif, Format::Heic, Format::Png], array_values($formats));
+	}
+
+	public function testSignalSdr(): void
+	{
+		$jpeg = self::encode('imagejpeg');
+
+		$signal = Writer::signal($jpeg, Format::Jpeg, [9, 16, 0, 1], 1000.0);
+
+		$this->assertSame($jpeg, $signal);
+	}
 }

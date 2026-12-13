@@ -493,6 +493,41 @@ class PlanTest extends TestCase
 		Plan::for($source, $options);
 	}
 
+	public static function gainmapProvider(): array
+	{
+		return [
+			'whole' => [['width' => 20], new Rect(0, 0, 15, 10), [10, 7]],
+			'part'  => [['width' => 12, 'crop' => new Rect(6, 4, 24, 16)], new Rect(3, 2, 12, 8), [6, 4]],
+			'edge'  => [['crop' => new Rect(29, 19, 1, 1)], new Rect(14, 9, 1, 1), [1, 1]],
+		];
+	}
+
+	#[DataProvider('gainmapProvider')]
+	public function testGainmap(
+		array $options,
+		Rect $crop,
+		array $size
+	): void {
+		$source  = new Source(self::FIXTURES . '/gainmap.jpg');
+		$data    = $source->gainmap();
+		$file    = $this->file('map.jpg', $data);
+		$map     = new Source($file);
+		$options = Options::from([...$options, 'blur' => 4, 'sharpen' => 50, 'grayscale' => true]);
+		$plan    = Plan::for($source, $options);
+
+		$scaled = $plan->gainmap($map);
+
+		$this->assertSame($map, $scaled->source);
+		$this->assertEquals($crop, $scaled->crop);
+		$this->assertSame($size, [$scaled->size()->width, $scaled->size()->height]);
+		$this->assertSame(2, $scaled->options->blur);
+		$this->assertSame(null, $scaled->options->sharpen);
+		$this->assertSame(true, $scaled->options->grayscale);
+		$this->assertSame($plan->format, $scaled->format);
+		$this->assertSame($plan->quality, $scaled->quality);
+		$this->assertSame(true, $scaled->strip);
+	}
+
 	public static function isCopyProvider(): array
 	{
 		return [
@@ -559,6 +594,31 @@ class PlanTest extends TestCase
 
 		$this->assertTrue($copy->isCopy());
 		$this->assertFalse($resized->isCopy());
+	}
+
+	public static function isHdrProvider(): array
+	{
+		return [
+			'png'      => ['png/pq.png', Format::Png, true],
+			'avif'     => ['png/pq.png', Format::Avif, true],
+			'heic'     => ['png/hlg.png', Format::Heic, true],
+			'jpeg'     => ['png/pq.png', Format::Jpeg, false],
+			'webp'     => ['png/hlg.png', Format::Webp, false],
+			'jpeg xl'  => ['png/pq.png', Format::Jxl, false],
+			'sdr'      => ['png/16-bit.png', Format::Png, false],
+			'sdr avif' => ['heif/plain.avif', Format::Avif, false],
+		];
+	}
+
+	#[DataProvider('isHdrProvider')]
+	public function testIsHdr(string $fixture, Format $format, bool $hdr): void
+	{
+		$source  = new Source(self::FIXTURES . '/' . $fixture);
+		$options = new Options(format: $format);
+
+		$plan = Plan::for($source, $options);
+
+		$this->assertSame($hdr, $plan->isHdr());
 	}
 
 	public static function jpegSizeProvider(): array
