@@ -284,6 +284,40 @@ class VipsTest extends DriverTestCase
 		$this->assertEquals($plan->size(), $output->size());
 	}
 
+	public function testProcessScale(): void
+	{
+		$source    = $this->file('grating.webp');
+		$file      = $this->file('thumb.png');
+		$reference = $this->file('reference.png');
+		$darkroom  = new Darkroom([$this->driver]);
+		$grating   = imagecreatetruecolor(400, 24);
+
+		// a grating finer than the thumb can show, which a box turns into moiré
+		for ($x = 0; $x < 400; $x++) {
+			$grey = (int)round(127.5 + 127.5 * sin(2 * M_PI * $x / 6.5));
+
+			imageline($grating, $x, 0, $x, 23, $grey * 0x010101);
+		}
+
+		imagewebp($grating, $source, IMG_WEBP_LOSSLESS);
+
+		$plan = $darkroom->process($source, $file, ['width' => 80]);
+		$size = $plan->size();
+
+		$image   = Image::newFromFile($source);
+		$resized = $image->resize($size->width / $image->width, [
+			'vscale' => $size->height / $image->height
+		]);
+
+		$resized->writeToFile($reference);
+
+		$thumb      = $this->image($file);
+		$lanczos    = $this->image($reference);
+		$difference = static::difference($lanczos, $thumb);
+
+		$this->assertLessThanOrEqual(static::MATCH, $difference);
+	}
+
 	public static function processThreadsProvider(): array
 	{
 		return [
