@@ -355,6 +355,27 @@ class ImagickTest extends DriverTestCase
 		$this->assertSame($limits, static::limits());
 	}
 
+	public function testProcessLobes(): void
+	{
+		$source   = $this->blocks('blocks.png', 0xFF0000, 0x00FF00, 0x0000FF, 0xFFFFFF);
+		$file     = $this->file('thumb.png');
+		$expected = $this->file('expected.png');
+		$darkroom = new Darkroom([$this->driver]);
+		$image    = new Image($source);
+
+		$plan = $darkroom->process($source, $file, ['width' => 24]);
+		$size = $plan->size();
+
+		$image->resizeImage($size->width, $size->height, Image::FILTER_LANCZOS2, 1);
+		$image->writeImage('PNG:' . $expected);
+
+		$thumb      = $this->image($file);
+		$lanczos    = $this->image($expected);
+		$difference = static::difference($lanczos, $thumb);
+
+		$this->assertSame(0.0, $difference);
+	}
+
 	#[DataProvider('processQualityProvider')]
 	public function testProcessQuality(string $extension): void
 	{
