@@ -154,7 +154,7 @@ $darkroom = new Darkroom(
 <details>
 <summary>GD</summary>
 
-Keeps only RGB color profiles, in JPEG, PNG and WebP. Checks the image against `memory_limit` before decoding and throws a `LimitException` instead of trying the next driver, so list it after `imagick` and `vips`. Sources it would get wrong, such as GIFs whose first frame is off the screen, go to the next driver.
+Keeps only RGB color profiles, in JPEG, PNG, WebP and AVIF. Checks the image against `memory_limit` before decoding and throws a `LimitException` instead of trying the next driver, so list it after `imagick` and `vips`. Sources it would get wrong, such as GIFs whose first frame is off the screen, go to the next driver.
 
 </details>
 

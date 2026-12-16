@@ -7,9 +7,11 @@ use Darkroom\Formats\Heif\Iloc;
 use Darkroom\Formats\Heif\Ipma;
 use Darkroom\Formats\Heif\Items;
 use Darkroom\Formats\Heif\Meta;
+use Darkroom\Formats\Heif\Properties;
 use Darkroom\Formats\Heif\Writer;
 use Darkroom\Meta\Exif;
 use Darkroom\Orientation;
+use Imagick;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -20,6 +22,44 @@ use PHPUnit\Framework\Attributes\DataProvider;
 #[CoversClass(Meta::class)]
 class WriterTest extends HeifTestCase
 {
+	/**
+	 * An image whose primary item's data lies in `mdat`
+	 * after the `meta` box, at its base offset or extent's
+	 */
+	protected static function createImage(
+		array $properties,
+		array $indexes = [],
+		bool $base = false,
+		int|null $offset = null
+	): string {
+		$ftyp      = self::ftyp('avif', 'mif1', 'avif');
+		$pitm      = self::pitm(1);
+		$iinf      = self::iinf([self::infe(1, 'av01')]);
+		$ipco      = self::ipco(...$properties);
+		$ipma      = self::ipma($indexes === [] ? [1 => range(1, count($properties))] : $indexes);
+		$iprp      = self::iprp($ipco, $ipma);
+		$sizes     = $base === true ? 0x4440 : 0x4400;
+		$length    = strlen(self::meta($pitm, $iinf, self::iloc([[1, 0, 6]], sizes: $sizes), $iprp));
+		$offset  ??= strlen($ftyp) + $length + 8;
+		$item      = $base === true ? [1, 0, 6, $offset] : [1, $offset, 6];
+		$iloc      = self::iloc([$item], sizes: $sizes);
+
+		return $ftyp . self::meta($pitm, $iinf, $iloc, $iprp) . self::box('mdat', 'pixels');
+	}
+
+	/**
+	 * The data of the primary item
+	 */
+	protected static function pixels(string $data): string
+	{
+		$meta    = Meta::index(self::handle($data));
+		$extents = Iloc::from($meta)->extents([1 => 'av01']);
+
+		[[$offset, $length]] = $extents[1];
+
+		return substr($data, $offset, $length);
+	}
+
 	protected static function profiled(int $length): string
 	{
 		$icc  = self::icc(max($length, 4));
@@ -323,6 +363,104 @@ class WriterTest extends HeifTestCase
 		$stripped = self::strip($data);
 
 		$this->assertSame($data, $stripped);
+	}
+
+	public function testWriteProfile(): void
+	{
+		$icc  = self::icc(300);
+		$data = self::createImage([self::ispe(), self::irot(1)]);
+
+		$written    = self::write($data, icc: $icc);
+		$properties = Properties::of(self::handle($written), ['colr', 'irot', 'ispe']);
+
+		// the profile describes the image, so it comes before the rotation
+		$this->assertSame($icc, self::profile($written));
+		$this->assertSame('pixels', self::pixels($written));
+		$this->assertSame(['ispe', 'colr', 'irot'], array_column($properties, 0));
+		$this->assertSame(Orientation::Rotate270, self::read($written)->orientation);
+	}
+
+	public function testWriteProfileBase(): void
+	{
+		$icc  = self::icc(300);
+		$data = self::createImage([self::ispe()], base: true);
+
+		$written = self::write($data, icc: $icc);
+
+		$this->assertSame($icc, self::profile($written));
+		$this->assertSame('pixels', self::pixels($written));
+	}
+
+	public static function writeProfileFixtureProvider(): array
+	{
+		return [
+			'avif'    => ['heif/plain.avif'],
+			'exif'    => ['heif/exif.avif'],
+			'grid'    => ['heif/grid.heic'],
+			'heic'    => ['heif/plain.heic'],
+			'mirror'  => ['heif/irot-2-imir-1.avif'],
+		];
+	}
+
+	#[DataProvider('writeProfileFixtureProvider')]
+	public function testWriteProfileFixture(string $name): void
+	{
+		$data = self::fixture($name);
+		$icc  = file_get_contents(self::FIXTURES . '/p3.icc');
+
+		$written = self::write($data, icc: $icc);
+
+		$this->assertSame($icc, self::profile($written));
+		$this->assertEquals(self::read($data), self::read($written));
+
+		if (extension_loaded('imagick') === false) {
+			return;
+		}
+
+		$plain = new Imagick();
+		$image = new Imagick();
+
+		$plain->readImageBlob(self::write($data));
+		$image->readImageBlob($written);
+
+		$this->assertSame($icc, $image->getImageProfile('icc'));
+		$this->assertSame($plain->getImageSignature(), $image->getImageSignature());
+	}
+
+	public function testWriteProfileReplace(): void
+	{
+		$icc  = self::icc(300);
+		$own  = self::box('colr', 'prof' . self::icc(100));
+		$nclx = self::colr(13);
+		$data = self::createImage([self::ispe(), $nclx, $own]);
+
+		$written = self::write($data, icc: $icc);
+
+		$this->assertSame($icc, self::profile($written));
+		$this->assertSame('pixels', self::pixels($written));
+		$this->assertSame(1, substr_count($written, 'colrprof'));
+		$this->assertSame(self::cicp($data), self::cicp($written));
+	}
+
+	public static function writeProfileUnchangedProvider(): array
+	{
+		$ispe = self::ispe();
+
+		return [
+			'full'       => [self::createImage(array_fill(0, 127, $ispe))],
+			'overflow'   => [self::createImage([$ispe], offset: 0xFFFFFFF0)],
+			'sequence'   => [self::fixture('heif/animated.avif')],
+			'unassigned' => [self::createImage([$ispe], [2 => [1]])],
+		];
+	}
+
+	#[DataProvider('writeProfileUnchangedProvider')]
+	public function testWriteProfileUnchanged(string $data): void
+	{
+		$written = self::write($data, icc: self::icc(300));
+
+		// copied without meta, as without a profile
+		$this->assertSame(self::write($data), $written);
 	}
 
 	public function testWriteWithoutItem(): void

@@ -315,7 +315,9 @@ abstract class DriverTestCase extends TestCase
 		return
 			str_contains($data, 'ICC_PROFILE') === true ||
 			str_contains($data, 'iCCP') === true ||
-			str_contains($data, 'ICCP') === true;
+			str_contains($data, 'ICCP') === true ||
+			str_contains($data, 'colrprof') === true ||
+			str_contains($data, 'colrrICC') === true;
 	}
 
 	protected function readable(string $file): void
@@ -1237,6 +1239,8 @@ abstract class DriverTestCase extends TestCase
 	public static function processProfileProvider(): array
 	{
 		return [
+			'avif'           => ['avif', true],
+			'avif, no strip' => ['avif', false],
 			'jpeg'           => ['jpg', true],
 			'jpeg, no strip' => ['jpg', false],
 			'png'            => ['png', true],
