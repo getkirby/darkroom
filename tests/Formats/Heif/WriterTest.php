@@ -39,7 +39,8 @@ class WriterTest extends HeifTestCase
 		$ipma      = self::ipma($indexes === [] ? [1 => range(1, count($properties))] : $indexes);
 		$iprp      = self::iprp($ipco, $ipma);
 		$sizes     = $base === true ? 0x4440 : 0x4400;
-		$length    = strlen(self::meta($pitm, $iinf, self::iloc([[1, 0, 6]], sizes: $sizes), $iprp));
+		$draft     = self::iloc([[1, 0, 6]], sizes: $sizes);
+		$length    = strlen(self::meta($pitm, $iinf, $draft, $iprp));
 		$offset  ??= strlen($ftyp) + $length + 8;
 		$item      = $base === true ? [1, 0, 6, $offset] : [1, $offset, 6];
 		$iloc      = self::iloc([$item], sizes: $sizes);
@@ -394,11 +395,11 @@ class WriterTest extends HeifTestCase
 	public static function writeProfileFixtureProvider(): array
 	{
 		return [
-			'avif'    => ['heif/plain.avif'],
-			'exif'    => ['heif/exif.avif'],
-			'grid'    => ['heif/grid.heic'],
-			'heic'    => ['heif/plain.heic'],
-			'mirror'  => ['heif/irot-2-imir-1.avif'],
+			'avif'   => ['heif/plain.avif'],
+			'exif'   => ['heif/exif.avif'],
+			'grid'   => ['heif/grid.heic'],
+			'heic'   => ['heif/plain.heic'],
+			'mirror' => ['heif/irot-2-imir-1.avif'],
 		];
 	}
 
@@ -417,10 +418,11 @@ class WriterTest extends HeifTestCase
 			return;
 		}
 
+		$copy  = self::write($data);
 		$plain = new Imagick();
 		$image = new Imagick();
 
-		$plain->readImageBlob(self::write($data));
+		$plain->readImageBlob($copy);
 		$image->readImageBlob($written);
 
 		$this->assertSame($icc, $image->getImageProfile('icc'));

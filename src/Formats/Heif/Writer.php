@@ -273,13 +273,14 @@ final class Writer extends Base
 
 		[$start, $end] = $span ?? [0, 0];
 
-		Bytes::seek($handle, $start);
+		$meta = null;
 
-		$meta = match (true) {
-			$moov === true,
-			$end === 0 => null,
-			default    => static::profiled(Bytes::bytes($handle, $end - $start), $end, $icc)
-		};
+		if ($moov === false && $span !== null) {
+			Bytes::seek($handle, $start);
+
+			$box  = Bytes::bytes($handle, $end - $start);
+			$meta = static::profiled($box, $end, $icc);
+		}
 
 		rewind($handle);
 
@@ -328,7 +329,8 @@ final class Writer extends Base
 			return null;
 		}
 
-		$primary      = (new FullBox(substr($boxes[$pitm][1], 8)))->id();
+		$item         = new FullBox(substr($boxes[$pitm][1], 8));
+		$primary      = $item->id();
 		$properties   = static::boxes(substr($parts[$ipco][1], 8));
 		$associations = Ipma::from(substr($parts[$ipma][1], 8));
 
@@ -341,29 +343,27 @@ final class Writer extends Base
 			return null;
 		}
 
-		$colr    = Layout::Box->chunk('colr', 'prof' . $icc);
-		$indexes = $associations->indexes($primary);
-		$own     = array_find(
-			$indexes,
-			fn (int $index): bool => in_array(
-				substr($properties[$index - 1][1] ?? '', 4, 8),
-				['colrprof', 'colrrICC'],
-				true
-			)
-		);
+		$colr     = Layout::Box->chunk('colr', 'prof' . $icc);
+		$indexes  = $associations->indexes($primary);
+		$own      = null;
+		$position = null;
+
+		foreach ($indexes as $at => $index) {
+			[$type, $data] = $properties[$index - 1] ?? [null, ''];
+
+			if (in_array(substr($data, 4, 8), ['colrprof', 'colrrICC'], true) === true) {
+				$own = $index;
+				break;
+			}
+
+			if ($position === null && in_array($type, self::TRANSFORMS, true) === true) {
+				$position = $at;
+			}
+		}
 
 		if ($own !== null) {
 			$properties[$own - 1][1] = $colr;
 		} elseif (count($properties) < $associations->most()) {
-			$position = array_find_key(
-				$indexes,
-				fn (int $index): bool => in_array(
-					$properties[$index - 1][0] ?? null,
-					self::TRANSFORMS,
-					true
-				)
-			);
-
 			$properties[] = ['colr', $colr];
 			$associations = $associations->with($primary, count($properties), $position);
 		} else {
@@ -375,8 +375,9 @@ final class Writer extends Base
 		$boxes[$iprp][1] = Layout::Box->chunk('iprp', implode('', array_column($parts, 1)));
 
 		// `iloc` keeps its length, so the box grows by the rest
-		$delta   = 12 + strlen(implode('', array_column($boxes, 1))) - strlen($meta);
-		$offsets = (new Iloc(substr($boxes[$iloc][1], 8)))->shift($end, $delta);
+		$delta     = 12 + strlen(implode('', array_column($boxes, 1))) - strlen($meta);
+		$locations = new Iloc(substr($boxes[$iloc][1], 8));
+		$offsets   = $locations->shift($end, $delta);
 
 		if ($offsets === null) {
 			return null;
