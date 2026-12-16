@@ -288,9 +288,11 @@ class GdTest extends DriverTestCase
 
 		$this->process('meta.jpg', $file, static::OPTIONS);
 
+		$source = new Source(static::FIXTURES . '/meta.jpg');
 		$output = new Source($file);
 
-		$this->assertSame('', $output->icc());
+		$this->assertNotSame('', $source->icc());
+		$this->assertSame($source->icc(), $output->icc());
 	}
 
 	public static function processPngWarningProvider(): array

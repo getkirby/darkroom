@@ -144,12 +144,10 @@ class WriterTest extends FormatTestCase
 
 	public function testEmbedNone(): void
 	{
-		$p3     = file_get_contents(self::FIXTURES . '/p3.icc');
-		$gif    = self::encode('imagegif');
-		$avif   = self::fixture('heif/plain.avif');
+		$p3  = file_get_contents(self::FIXTURES . '/p3.icc');
+		$gif = self::encode('imagegif');
 
 		$this->assertSame($gif, Writer::embed($gif, Format::Gif, icc: $p3));
-		$this->assertSame($avif, Writer::embed($avif, Format::Avif, icc: $p3));
 	}
 
 	#[DataProvider('embedProvider')]

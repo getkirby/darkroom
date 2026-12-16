@@ -62,10 +62,12 @@ class IpmaTest extends HeifTestCase
 	{
 		$ipma = new Ipma(0, 0, [1 => [1], 2 => [2]]);
 
-		$added = $ipma->with(1, 3);
-		$new   = $ipma->with(3, 1);
+		$added  = $ipma->with(1, 3);
+		$before = $ipma->with(1, 3, 0);
+		$new    = $ipma->with(3, 1);
 
 		$this->assertSame([1 => [1, 3], 2 => [2]], $added->items);
+		$this->assertSame([1 => [3, 1], 2 => [2]], $before->items);
 		$this->assertSame([1 => [1], 2 => [2], 3 => [1]], $new->items);
 		$this->assertSame([1 => [1], 2 => [2]], $ipma->items);
 	}
