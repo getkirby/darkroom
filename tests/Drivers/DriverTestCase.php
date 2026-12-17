@@ -1302,6 +1302,21 @@ abstract class DriverTestCase extends TestCase
 		$this->assertLessThan(filesize($high), filesize($low));
 	}
 
+	public function testProcessQualityPng(): void
+	{
+		$fixture = 'orientation/Landscape_1.jpg';
+		$sizes   = [];
+
+		foreach ([10, 82, 90] as $quality) {
+			$file = $this->file('thumb-' . $quality . '.png');
+			$this->process($fixture, $file, [...static::OPTIONS, 'quality' => $quality]);
+			$sizes[] = filesize($file);
+		}
+
+		// PNG is lossless, quality must not change its compression
+		$this->assertCount(1, array_unique($sizes));
+	}
+
 	/**
 	 * `magick orientation/Landscape_1.jpg -strip -sampling-factor 1x1 -quality 90 sampling-444.jpg`
 	 * `magick orientation/Landscape_1.jpg -strip -sampling-factor 2x1 -quality 90 sampling-422.jpg`

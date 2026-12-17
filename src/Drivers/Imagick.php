@@ -160,9 +160,12 @@ final class Imagick extends Driver
 			default      => null
 		};
 
-		// AVIF and JPEG XL read the wand's quality,
-		// JPEG and WebP each frame's, set below
-		$image->setCompressionQuality($quality);
+		// AVIF and JPEG XL read the wand's quality, JPEG and WebP each frame's
+		// (set below); PNG would read it as zlib level, filter and strategy
+		if ($plan->format !== Format::Png) {
+			$image->setCompressionQuality($quality);
+		}
+
 		$image->setInterlaceScheme($plan->interlace ? Image::INTERLACE_PLANE : Image::INTERLACE_NO);
 
 		// chroma whole or at half resolution both ways (4:2:0), where
@@ -185,8 +188,8 @@ final class Imagick extends Driver
 			);
 		}
 
-		// zlib's default level, as the PNG encoder
-		// would read the quality's tens as the level
+		// zlib's default level, as GD and libvips write,
+		// where ImageMagick would take 7
 		if ($plan->format === Format::Png) {
 			$image->setOption('png:compression-level', '6');
 		}
